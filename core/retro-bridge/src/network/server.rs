@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU64, Ordering};
 use parking_lot::{Mutex, RwLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use renet::DefaultChannel::ReliableOrdered;
-use tracing::{info, warn};
+use tracing::{error, info, warn};
 use crate::platform::generic_console::ConsoleRegistry;
 
 static INSTANCE: RwLock<Option<RetroServer>> = RwLock::new(None);
@@ -39,11 +39,14 @@ impl RetroServer {
     }
 
     pub fn deinit() -> Result<(), Box<dyn Error>> {
+        info!("Waiting for server shutdown");
         SHUTDOWN_REQUESTED.store(true, Ordering::Relaxed);
         loop {
             if RUNNING_LOOP_COUNT.load(Ordering::Relaxed) <= 0 {
                 break;
             }
+            info!("Waiting for server shutdown");
+            std::thread::sleep(Duration::from_secs(1));
         }
         info!("Disposing RetroServer instance: all loops finished");
         INSTANCE.write().take();
@@ -99,15 +102,12 @@ impl RetroServer {
         let mut next = Instant::now();
         let delta = Duration::from_millis(10);
 
-        Self::with_instance(|instance| {
-            RUNNING_LOOP_COUNT.fetch_add(1, Ordering::Relaxed);
-            Ok(())
-        }).unwrap();
+        RUNNING_LOOP_COUNT.fetch_add(1, Ordering::Relaxed);
 
         loop {
             next += delta;
 
-            if !Self::with_instance(|instance| {
+            match Self::with_instance(|instance| {
                 if SHUTDOWN_REQUESTED.load(Ordering::Relaxed) {
                     return Ok(false);
                 }
@@ -125,7 +125,7 @@ impl RetroServer {
                 }
 
                 let packets: Mutex<Vec<Vec<u8>>> = Mutex::new(Vec::new());
-                ConsoleRegistry::foreach(|console| {
+                ConsoleRegistry::foreach(|_, console| {
                     while let Some(pak) = console.retrieve_video_packet() {
                         packets.lock().push(pak);
                     }
@@ -142,8 +142,12 @@ impl RetroServer {
 
                 transport.send_packets(&mut server);
                 Ok(true)
-            }).expect("Failed serverside packet handling frame") {
-                break;
+            }) {
+                Ok(true) => {},
+                Ok(false) => { break; }
+                Err(err) => {
+                    error!("Failed serverside packet handling frame: {:?}", err);
+                }
             }
 
             let now = Instant::now();
@@ -203,13 +207,12 @@ impl RetroServer {
                 break;
             }
 
-            ConsoleRegistry::foreach(|console| {
+            ConsoleRegistry::foreach(|_, console| {
                 console.encode_video_frame();
             });
 
             let now = Instant::now();
             if now > next {
-                warn!("RetroServer video packing loop lagging behind!");
                 next = now;
             } else {
                 std::thread::sleep(next - now);

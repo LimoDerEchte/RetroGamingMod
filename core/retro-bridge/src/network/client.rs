@@ -7,7 +7,7 @@ use parking_lot::{Mutex, RwLock};
 use renet::{ConnectionConfig, RenetClient};
 use renet::DefaultChannel::ReliableOrdered;
 use renet_netcode::{ClientAuthentication, ConnectToken, NetcodeClientTransport};
-use tracing::{info, warn};
+use tracing::{error, info, warn};
 use crate::network::network_definitions::PacketType;
 use crate::util::display::NativeDisplay;
 
@@ -104,7 +104,7 @@ impl RetroClient {
         loop {
             next += delta;
 
-            if !Self::with_instance(|instance| {
+            match Self::with_instance(|instance| {
                 if SHUTDOWN_REQUESTED.load(Ordering::Relaxed) {
                     return Ok(false);
                 }
@@ -112,17 +112,17 @@ impl RetroClient {
                 let mut client = instance.client.lock();
                 let mut transport = instance.transport.lock();
 
-                transport.update(delta, &mut client)?;
-                client.update(delta);
-
                 if client.is_disconnected() {
                     if let Some(reason) = client.disconnect_reason() {
                         info!("Client disconnected: {:?}", reason);
                     } else {
                         info!("Client disconnected (no specific reason given)");
                     }
-                    return Ok(true);
+                    return Ok(false);
                 }
+
+                transport.update(delta, &mut client)?;
+                client.update(delta);
 
                 while let Some(msg) = client.receive_message(ReliableOrdered) {
                     instance.handle_packet(msg.to_vec());
@@ -134,8 +134,12 @@ impl RetroClient {
 
                 transport.send_packets(&mut client)?;
                 Ok(true)
-            }).expect("Failed clientside packet handling frame") {
-                break;
+            }) {
+                Ok(true) => {},
+                Ok(false) => { break; }
+                Err(err) => {
+                    error!("Failed clientside packet handling frame: {:?}", err);
+                }
             }
 
             let now = Instant::now();
@@ -169,7 +173,7 @@ impl RetroClient {
                 });
             }
             PacketType::AudioData => {
-                todo!()
+                // TODO
             }
             _ => {
                 warn!("Received invalid packet type (client)")
@@ -186,7 +190,7 @@ impl RetroClient {
         loop {
             next += delta;
 
-            if !Self::with_instance(|instance| {
+            match Self::with_instance(|instance| {
                 if SHUTDOWN_REQUESTED.load(Ordering::Relaxed) {
                     return Ok(false);
                 }
@@ -197,13 +201,17 @@ impl RetroClient {
                 }
 
                 Ok(true)
-            }).expect("Failed clientside video receiving frame") {
-                break;
+            }) {
+                Ok(true) => {},
+                Ok(false) => { break; }
+                Err(err) => {
+                    error!("Failed clientside video reception frame: {:?}", err);
+                }
             }
 
             let now = Instant::now();
             if now > next {
-                warn!("RetroServer main loop lagging behind!");
+                warn!("RetroClient video reception loop lagging behind!");
                 next = now;
             } else {
                 std::thread::sleep(next - now);

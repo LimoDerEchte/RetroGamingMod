@@ -1,5 +1,6 @@
 use crate::util::libretro::LibRetroCore;
 use crate::util::reader::convert_data;
+use parking_lot::Mutex;
 use retro_shared::shared::shared_memory::SharedMemory;
 use std::collections::VecDeque;
 use std::path::Path;
@@ -7,8 +8,6 @@ use std::process::exit;
 use std::ptr;
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
-use parking_lot::{Mutex};
-use tracing::info;
 
 static INSTANCE: OnceLock<GenericConsole> = OnceLock::new();
 

@@ -6,3 +6,17 @@ members = [
     "test"
 ]
 resolver = "3"
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+opt-level = 2
+lto = "fat"
+codegen-units = 1
+
+[profile.release.package."*"]
+opt-level = 3

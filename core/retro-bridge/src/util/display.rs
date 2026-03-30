@@ -38,11 +38,13 @@ impl NativeDisplay {
     }
 
     pub fn receive(&mut self, pak: Vec<u8>) {
+        warn!("Received vid pak");
         (*self.decoder).submit_packet(pak);
     }
 
     pub fn try_transmit(&mut self) {
         if let Some(data) = self.decoder.retrieve_frame() {
+            warn!("Found frame");
             unsafe {
                 self.data.copy_from(data.as_ptr(), data.len());
             }

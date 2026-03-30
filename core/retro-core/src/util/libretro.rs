@@ -8,7 +8,7 @@ use std::{ptr, slice};
 use std::sync::{OnceLock};
 use std::time::{Duration, Instant};
 use libloading::Library;
-use parking_lot::RwLock;
+use parking_lot::{Mutex, RwLock};
 use rust_libretro_sys::*;
 use rust_libretro_sys::retro_pixel_format::{RETRO_PIXEL_FORMAT_RGB565, RETRO_PIXEL_FORMAT_XRGB8888};
 use tracing::{debug, error, info, warn};
@@ -43,9 +43,25 @@ static RETRO_SET_AUDIO_SAMPLE_BATCH: OnceLock<unsafe extern "C" fn(callback: ret
 static RETRO_SET_VIDEO_REFRESH: OnceLock<unsafe extern "C" fn(callback: retro_video_refresh_t)> = OnceLock::new();
 static RETRO_SET_ENVIRONMENT: OnceLock<unsafe extern "C" fn(callback: retro_environment_t)> = OnceLock::new();
 
+static PRINT_NO_LINE_VEC: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rust_log_trampoline_receiver(level: retro_log_level, msg: *const c_char) {
+    let mut guard = PRINT_NO_LINE_VEC.lock();
+    let buf: &mut Vec<String> = guard.as_mut();
+
     let message = unsafe{ CStr::from_ptr(msg) }.to_string_lossy().to_string();
+    let is_no_line = message.ends_with('\n');
+    buf.push(message);
+
+    if is_no_line {
+        return
+    }
+
+    let mut message = buf.join("");
+    buf.clear();
+    message.remove(message.len() - 1);
+
     match level {
         retro_log_level::RETRO_LOG_DEBUG => debug!(message),
         retro_log_level::RETRO_LOG_INFO => info!(message),
@@ -63,11 +79,9 @@ unsafe extern "C" fn set_environment_callback(cmd: u32, data: *mut c_void) -> bo
     unsafe {
         match cmd {
             RETRO_ENVIRONMENT_GET_LOG_INTERFACE => {
-                // TODO: Create impl that doesn't crash
-                //let callback = data as *mut retro_log_callback;
-                //(*callback).log = Some(log_printf_trampoline);
-                //true
-                false
+                let callback = data as *mut retro_log_callback;
+                (&mut *callback).log = Some(log_printf_trampoline);
+                true
             }
             RETRO_ENVIRONMENT_GET_CAN_DUPE => {
                 *(data as *mut u8) = 1;

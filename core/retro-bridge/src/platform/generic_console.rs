@@ -79,6 +79,7 @@ impl GenericConsole {
     }
 
     pub fn load(&mut self, retro_core: String, core: String, rom: String, save: String) -> Result<(), Box<dyn Error>> {
+        warn!("SPAWN");
         self.core_process = Some(
             Command::new(retro_core)
                 .arg("gn")
@@ -88,6 +89,7 @@ impl GenericConsole {
                 .arg(save.as_str())
                 .spawn()?
         );
+        warn!("SPAWN FINISH");
         Ok(())
     }
 
@@ -124,14 +126,24 @@ pub struct ConsoleRegistry {
 impl ConsoleRegistry {
     pub fn register_new(width: i32, height: i32, video_codec: i32, audio_codec: i32) -> i32 {
         let instance = REGISTRY.get_or_init(ConsoleRegistry::default);
+
         let id = instance.incrementor.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        instance.registry.write().insert(id, RwLock::new(GenericConsole::new(width, height, video_codec, audio_codec)));
+        {
+            let mut registry = instance.registry.write();
+            registry.insert(id, RwLock::new(GenericConsole::new(width, height, video_codec, audio_codec)));
+        }
         id
     }
 
     pub fn unregister(id: i32) {
         let instance = REGISTRY.get_or_init(ConsoleRegistry::default);
-        if let Some(removed) = instance.registry.write().remove(&id) {
+
+        let removed = {
+            let mut registry = instance.registry.write();
+            registry.remove(&id)
+        };
+
+        if let Some(removed) = removed {
             std::thread::spawn(move || {
                 removed.write().dispose();
             });
@@ -140,18 +152,22 @@ impl ConsoleRegistry {
 
     pub fn with_console<T>(id: i32, func: impl FnOnce(&mut GenericConsole) -> Result<T, Box<dyn Error>>) -> Result<T, Box<dyn Error>> {
         let instance = REGISTRY.get_or_init(ConsoleRegistry::default);
+        let registry = instance.registry.read();
 
-        if let Some(console) = instance.registry.read().get(&id) {
-            return func(&mut console.write());
+        if let Some(console) = registry.get(&id) {
+            let mut console = console.write();
+            return func(&mut console);
         }
         Err(Box::new(InvalidArgument))
     }
 
-    pub fn foreach(func: impl Fn(&GenericConsole)) {
+    pub fn foreach(func: impl Fn(&i32, &GenericConsole)) {
         let instance = REGISTRY.get_or_init(ConsoleRegistry::default);
+        let registry = instance.registry.read();
 
-        instance.registry.read().values().for_each(|reg| {
-            func(&reg.read());
-        });
+        for pair in registry.iter() {
+            let console = pair.1.read();
+            func(pair.0, &console);
+        }
     }
 }

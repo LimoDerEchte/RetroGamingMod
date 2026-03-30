@@ -57,11 +57,11 @@ impl VideoEncoder for VideoEncoderAV1 {
             v_plane: v, v_stride: self.width as u32 / 2,
         };
 
-        if rgba_to_sharp_yuv420(
-            &mut planar_image, data.as_slice(), 4,
+        if let Err(err) = rgba_to_sharp_yuv420(
+            &mut planar_image, data.as_slice(), self.width as u32 * 4,
             YuvRange::Limited, YuvStandardMatrix::Bt709, SharpYuvGammaTransfer::Rec709
-        ).is_err() {
-            warn!("Failed to sharp yuv420 frame");
+        ) {
+            warn!("Failed to create sharp yuv420 frame: {:?}", err);
             return;
         };
 
@@ -70,8 +70,8 @@ impl VideoEncoder for VideoEncoderAV1 {
         frame.planes[1].copy_from_raw_u8(planar_image.u_plane.borrow(), planar_image.u_stride as usize, 1);
         frame.planes[2].copy_from_raw_u8(planar_image.v_plane.borrow(), planar_image.v_stride as usize, 1);
 
-        if self.encoder.send_frame(frame).is_err() {
-            warn!("Failed to submit video frame to rav1e");
+        if let Err(err) = self.encoder.send_frame(frame) {
+            warn!("Failed to submit video frame to rav1e: {:?}", err);
         }
     }
 

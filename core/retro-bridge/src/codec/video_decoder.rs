@@ -32,6 +32,7 @@ impl VideoDecoder for VideoDecoderAV1 {
         if self.decoder.send_data(data, None, None, None).is_err() {
             warn!("Failed to submit video packet to dav1d");
         }
+        warn!("Video packet submitted");
     }
 
     fn retrieve_frame(&mut self) -> Option<Vec<u8>> {
@@ -53,10 +54,13 @@ impl VideoDecoder for VideoDecoderAV1 {
 
         let mut bgr = vec![0u8; (self.width * self.height * 3) as usize];
 
-        if yuv420_to_bgr(
-            &planar_image, bgr.as_mut_slice(), 3,
+        if let Err(err) = yuv420_to_bgr(
+            &planar_image, bgr.as_mut_slice(), self.width * 3,
             YuvRange::Limited, YuvStandardMatrix::Bt709
-        ).is_err() { return None; }
+        ) {
+            warn!("Failed to convert yuv420 to bgr: {:?}", err);
+            return None;
+        }
 
         Some(bgr)
     }
