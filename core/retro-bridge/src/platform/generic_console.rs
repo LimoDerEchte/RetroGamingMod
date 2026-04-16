@@ -7,6 +7,7 @@ use parking_lot::{Mutex, RwLock};
 use std::sync::atomic::AtomicI32;
 use std::sync::OnceLock;
 use std::time::{Duration};
+use dashmap::DashMap;
 use dav1d::Error::InvalidArgument;
 use shared_memory::{Shmem, ShmemConf};
 use tracing::{info, warn};
@@ -120,7 +121,7 @@ static REGISTRY: OnceLock<ConsoleRegistry> = OnceLock::new();
 #[derive(Default)]
 pub struct ConsoleRegistry {
     incrementor: AtomicI32,
-    registry: RwLock<HashMap<i32, RwLock<GenericConsole>>>,
+    registry: DashMap<i32, RwLock<GenericConsole>>,
 }
 
 impl ConsoleRegistry {
@@ -128,10 +129,7 @@ impl ConsoleRegistry {
         let instance = REGISTRY.get_or_init(ConsoleRegistry::default);
 
         let id = instance.incrementor.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        {
-            let mut registry = instance.registry.write();
-            registry.insert(id, RwLock::new(GenericConsole::new(width, height, video_codec, audio_codec)));
-        }
+        instance.registry.insert(id, RwLock::new(GenericConsole::new(width, height, video_codec, audio_codec)));
         id
     }
 
@@ -139,22 +137,20 @@ impl ConsoleRegistry {
         let instance = REGISTRY.get_or_init(ConsoleRegistry::default);
 
         let removed = {
-            let mut registry = instance.registry.write();
-            registry.remove(&id)
+            instance.registry.remove(&id)
         };
 
         if let Some(removed) = removed {
             std::thread::spawn(move || {
-                removed.write().dispose();
+                removed.1.write().dispose();
             });
         }
     }
 
     pub fn with_console<T>(id: i32, func: impl FnOnce(&mut GenericConsole) -> Result<T, Box<dyn Error>>) -> Result<T, Box<dyn Error>> {
         let instance = REGISTRY.get_or_init(ConsoleRegistry::default);
-        let registry = instance.registry.read();
 
-        if let Some(console) = registry.get(&id) {
+        if let Some(console) = instance.registry.get(&id) {
             let mut console = console.write();
             return func(&mut console);
         }
@@ -163,11 +159,10 @@ impl ConsoleRegistry {
 
     pub fn foreach(func: impl Fn(&i32, &GenericConsole)) {
         let instance = REGISTRY.get_or_init(ConsoleRegistry::default);
-        let registry = instance.registry.read();
 
-        for pair in registry.iter() {
-            let console = pair.1.read();
-            func(pair.0, &console);
+        for pair in instance.registry.iter() {
+            let console = pair.read();
+            func(pair.key(), &console);
         }
     }
 }

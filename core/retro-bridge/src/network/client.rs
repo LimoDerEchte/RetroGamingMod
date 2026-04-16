@@ -1,4 +1,4 @@
-use std::collections::{HashMap};
+use dashmap::DashMap;
 use std::error::Error;
 use std::net::UdpSocket;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
@@ -20,7 +20,7 @@ pub struct RetroClient {
     client: Mutex<RenetClient>,
     transport: Mutex<NetcodeClientTransport>,
 
-    displays: RwLock<HashMap<i32, Mutex<NativeDisplay>>>,
+    displays: DashMap<i32, Mutex<NativeDisplay>>,
     input_packet: Mutex<Option<Vec<u8>>>,
 }
 
@@ -33,7 +33,7 @@ impl RetroClient {
     }
 
     pub fn with_display<T>(&self, id: i32, func: impl FnOnce(&mut NativeDisplay) -> Result<T, Box<dyn Error>>) -> Result<T, Box<dyn Error + '_>> {
-        if let Some(display) = self.displays.read().get(&id) {
+        if let Some(display) = self.displays.get(&id) {
             return func(&mut display.lock());
         }
         Err(format!("Display not found: {}", id).into())
@@ -70,17 +70,17 @@ impl RetroClient {
             client: Mutex::new(RenetClient::new(ConnectionConfig::default())),
             transport: Mutex::new(transport),
 
-            displays: RwLock::new(Default::default()),
+            displays: Default::default(),
             input_packet: Mutex::new(None),
         }
     }
 
     pub fn register_id(&self, id: i32, width: i32, height: i32, video_codec: i32, display_data_ptr: i64, audio_codec: i32) {
-        self.displays.write().insert(id, Mutex::new(NativeDisplay::new(width, height, video_codec, display_data_ptr)));
+        self.displays.insert(id, Mutex::new(NativeDisplay::new(width, height, video_codec, display_data_ptr)));
     }
 
     pub fn unregister_id(&self, id: i32) {
-        self.displays.write().remove(&id);
+        self.displays.remove(&id);
     }
 
     pub fn send_input_data(&self, id: i32, port: i16, data: i16) {
@@ -195,8 +195,7 @@ impl RetroClient {
                     return Ok(false);
                 }
 
-                let displays = instance.displays.read();
-                for display in displays.values() {
+                for display in instance.displays.iter() {
                     display.lock().try_transmit();
                 }
 

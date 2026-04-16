@@ -1,5 +1,5 @@
 
-pub static RETRO_PROTOCOL: u64 = 0x0;
+pub static RETRO_PROTOCOL: u64 = 0xFA88;
 
 pub enum PacketType {
     VideoData = 0x01,
