@@ -1,5 +1,5 @@
 use std::fmt::Debug;
-use std::sync::mpsc::Sender;
+use crossbeam_channel::Sender;
 use tracing::{Event, Level};
 use tracing::field::{Field, Visit};
 use tracing_subscriber::Layer;

@@ -1,4 +1,3 @@
-use std::collections::HashMap;
 use std::error::Error;
 use rand::distr::{Alphanumeric, SampleString};
 use retro_shared::shared::shared_memory::SharedMemory;
@@ -80,7 +79,6 @@ impl GenericConsole {
     }
 
     pub fn load(&mut self, retro_core: String, core: String, rom: String, save: String) -> Result<(), Box<dyn Error>> {
-        warn!("SPAWN");
         self.core_process = Some(
             Command::new(retro_core)
                 .arg("gn")
@@ -90,7 +88,6 @@ impl GenericConsole {
                 .arg(save.as_str())
                 .spawn()?
         );
-        warn!("SPAWN FINISH");
         Ok(())
     }
 

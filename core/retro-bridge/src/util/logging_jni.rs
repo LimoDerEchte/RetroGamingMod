@@ -2,7 +2,7 @@ use crate::util::logging::{JavaLoggingEvent, JavaLoggingSubscriber};
 use jni::sys::{jint, JNI_VERSION_1_8};
 use jni::{jni_sig, jni_str, sys, AttachConfig, JValue, JavaVM, DEFAULT_LOCAL_FRAME_CAPACITY};
 use std::error::Error;
-use std::sync::mpsc::channel;
+use crossbeam_channel::unbounded;
 use jni::strings::JNIString;
 use tracing_subscriber::{layer::SubscriberExt, Registry};
 
@@ -18,7 +18,7 @@ pub unsafe extern "system" fn jni_on_load(ptr: *mut sys::JavaVM, _: *mut std::os
                 .thread_name(jni_str!("Tracing Proxy")),
             Some(DEFAULT_LOCAL_FRAME_CAPACITY),
             |env| -> Result<(), Box<dyn Error>> {
-                let (tx, rx) = channel::<JavaLoggingEvent>();
+                let (tx, rx) = unbounded::<JavaLoggingEvent>();
 
                 let subscriber = Registry::default()
                     .with(JavaLoggingSubscriber::new(tx));

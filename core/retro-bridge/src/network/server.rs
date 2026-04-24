@@ -6,8 +6,9 @@ use std::error::Error;
 use std::net::{SocketAddr, UdpSocket};
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU64, Ordering};
 use parking_lot::{Mutex, RwLock};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use renet::DefaultChannel::ReliableOrdered;
+use tokio::time::Instant;
 use tracing::{error, info, warn};
 use crate::platform::generic_console::ConsoleRegistry;
 
@@ -98,7 +99,7 @@ impl RetroServer {
         Ok(buf.to_vec())
     }
 
-    pub fn main_loop() {
+    pub async fn main_loop() {
         let mut next = Instant::now();
         let delta = Duration::from_millis(10);
 
@@ -155,7 +156,7 @@ impl RetroServer {
                 warn!("RetroServer main loop lagging behind!");
                 next = now;
             } else {
-                std::thread::sleep(next - now);
+                tokio::time::sleep(next - now).await;
             }
         }
 
@@ -194,7 +195,7 @@ impl RetroServer {
         }
     }
 
-    pub fn video_packing_loop() {
+    pub async fn video_packing_loop() {
         let mut next = Instant::now();
         let delta = Duration::from_micros(1000000 / 60);
 
@@ -215,7 +216,7 @@ impl RetroServer {
             if now > next {
                 next = now;
             } else {
-                std::thread::sleep(next - now);
+                tokio::time::sleep(next - now).await;
             }
         }
 

@@ -2,11 +2,12 @@ use dashmap::DashMap;
 use std::error::Error;
 use std::net::UdpSocket;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use parking_lot::{Mutex, RwLock};
 use renet::{ConnectionConfig, RenetClient};
 use renet::DefaultChannel::ReliableOrdered;
 use renet_netcode::{ClientAuthentication, ConnectToken, NetcodeClientTransport};
+use tokio::time::Instant;
 use tracing::{error, info, warn};
 use crate::network::network_definitions::PacketType;
 use crate::util::display::NativeDisplay;
@@ -95,7 +96,7 @@ impl RetroClient {
         *lock = Some(pak);
     }
 
-    pub fn main_loop() {
+    pub async fn main_loop() {
         let mut next = Instant::now();
         let delta = Duration::from_millis(10);
 
@@ -147,7 +148,7 @@ impl RetroClient {
                 warn!("RetroClient main loop lagging behind!");
                 next = now;
             } else {
-                std::thread::sleep(next - now);
+                tokio::time::sleep(next - now).await;
             }
         }
 
@@ -181,7 +182,7 @@ impl RetroClient {
         }
     }
 
-    pub fn video_receiving_loop() {
+    pub async fn video_receiving_loop() {
         let mut next = Instant::now();
         let delta = Duration::from_micros(1000000 / 60);
 
@@ -213,7 +214,7 @@ impl RetroClient {
                 warn!("RetroClient video reception loop lagging behind!");
                 next = now;
             } else {
-                std::thread::sleep(next - now);
+                tokio::time::sleep(next - now).await;
             }
         }
 
