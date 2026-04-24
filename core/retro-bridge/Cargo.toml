@@ -11,20 +11,20 @@ crate-type = [
 
 [dependencies]
 retro-shared = { path = "../shared" }
-jni = "0.22.1"
+jni = "0.22.4"
 rav1e = "0.8.1"
 renet = "2.0.0"
 renet_netcode = "2.0.0"
 shared_memory = "0.12.4"
 tracing = "0.1.44"
-tracing-subscriber = "0.3.22"
-yuv = "0.8.11"
-rand = "0.10.0"
+tracing-subscriber = "0.3.23"
+yuv = "0.8.13"
+rand = "0.10.1"
 wait-timeout = "0.2.1"
 dav1d = "0.11.1"
 opus = "0.3.1"
 parking_lot = "0.12.5"
-dashmap = "6.1.0"
+dashmap = "7.0.0-rc2"
 once_cell = "1.21.4"
 crossbeam-channel = "0.5.15"
 tokio = {  version = "1.52.1", features = [
