@@ -2,6 +2,7 @@ package com.limo.emumod.client.network;
 
 import com.limo.emumod.client.bridge.NativeClient;
 import com.limo.emumod.client.screen.*;
+import com.limo.emumod.client.sound.SpeakerManager;
 import com.limo.emumod.network.NetworkId;
 import com.limo.emumod.network.S2C;
 import com.limo.emumod.util.AudioCodec;
@@ -17,7 +18,10 @@ public class ClientHandler {
     public static void init() {
         // Protocol Stuff
         ClientPlayNetworking.registerGlobalReceiver(S2C.EmuModTokenPayload.ID, (payload, ctx) -> ctx.client().execute(() -> NativeClient.init(payload.token())));
-        ClientPlayConnectionEvents.DISCONNECT.register((_, _) -> NativeClient.deinit());
+        ClientPlayConnectionEvents.DISCONNECT.register((_, client) -> {
+            client.execute(SpeakerManager::clear);
+            NativeClient.deinit();
+        });
         // Screen Stuff
         //noinspection SwitchStatementWithTooFewBranches
         ClientPlayNetworking.registerGlobalReceiver(S2C.OpenScreenPayload.ID, (payload, ctx) -> ctx.client().execute(() ->
@@ -47,8 +51,10 @@ public class ClientHandler {
 
             if(width == 0 || height == 0) {
                 ScreenManager.unregisterDisplay(payload.id());
+                SpeakerManager.unregister(payload.console());
             } else {
                 ScreenManager.registerDisplay(payload.console(), payload.id(), width, height, videoCodec, audioCodec);
+                SpeakerManager.register(payload.console(), payload.id(), payload.sampleRate());
             }
         }));
     }

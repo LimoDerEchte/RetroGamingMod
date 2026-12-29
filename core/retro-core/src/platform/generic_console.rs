@@ -6,6 +6,7 @@ use std::collections::VecDeque;
 use std::path::Path;
 use std::process::exit;
 use std::ptr;
+use std::sync::atomic::Ordering;
 use std::sync::{Once, OnceLock};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -66,13 +67,13 @@ impl GenericConsole {
             buffer.drain(..excess);
 
             let data = unsafe{ &mut *instance.shared_data }.audio_data.as_mut_ptr();
-            while !unsafe{ &*instance.shared_data }.audio_changed && buffer.len() >= SharedMemory::AUDIO_FRAME_SIZE {
+            while !unsafe{ &*instance.shared_data }.audio_changed.load(Ordering::Acquire) && buffer.len() >= SharedMemory::AUDIO_FRAME_SIZE {
                 for i in 0..SharedMemory::AUDIO_FRAME_SIZE {
                     unsafe {
                         ptr::write_unaligned(data.add(i), buffer.pop_front().unwrap());
                     }
                 }
-                unsafe{ &mut *instance.shared_data }.audio_changed = true;
+                unsafe{ &*instance.shared_data }.audio_changed.store(true, Ordering::Release);
             }
             pitch
         });

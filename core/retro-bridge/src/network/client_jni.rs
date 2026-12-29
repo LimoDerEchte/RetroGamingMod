@@ -1,5 +1,5 @@
 use crate::network::client::RetroClient;
-use jni::objects::{JByteArray, JClass};
+use jni::objects::{JByteArray, JClass, JShortArray};
 use jni::sys::{jboolean, jint, jlong, jshort};
 use jni::EnvUnowned;
 use tracing::{info};
@@ -114,5 +114,23 @@ pub extern "system" fn native_client_display_changed<'caller>(
                 Ok(display.changed())
             }).unwrap_or(false))
         }).unwrap_or(false))
+    }).resolve::<jni::errors::ThrowRuntimeExAndDefault>()
+}
+
+#[unsafe(export_name = "Java_com_limo_emumod_client_bridge_NativeClient_readAudio")]
+pub extern "system" fn native_client_read_audio<'caller>(
+    mut unowned: EnvUnowned<'caller>,
+    _: JClass<'caller>,
+    id: jint,
+    out: JShortArray<'caller>,
+) {
+
+    unowned.with_env(|env| -> Result<_, jni::errors::Error> {
+        let mut samples = vec![0i16; out.len(env)?];
+        let _ = RetroClient::with_instance(|instance| {
+            instance.read_audio(id, &mut samples);
+            Ok(())
+        });
+        out.set_region(env, 0, &samples)
     }).resolve::<jni::errors::ThrowRuntimeExAndDefault>()
 }

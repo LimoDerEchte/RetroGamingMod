@@ -25,7 +25,7 @@ public class NativeClient {
 
     public static native boolean isConnected();
     public static native boolean screenChanged(int id);
-    // TODO: public static native float[] lastAudioData(int id); --- ONLY IMPLEMENT IF JAVA NATIVE AUDIO PLAYBACK
+    public static native void readAudio(int id, short[] samples);
 
     private static native void registerId(int id, int width, int height, int videoCodec, long data, int audioCodec);
     private static native void unregisterId(int id);

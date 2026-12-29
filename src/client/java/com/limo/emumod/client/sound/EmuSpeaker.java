@@ -1,34 +1,95 @@
 package com.limo.emumod.client.sound;
 
-//import com.limo.emumod.client.mixin.SoundManagerAccessor;
-//import com.limo.emumod.client.mixin.SoundSystemAccessor;
+import com.limo.emumod.client.mixin.SoundEngineAccessor;
+import com.limo.emumod.client.mixin.SoundManagerAccessor;
 import com.mojang.blaze3d.audio.Channel;
-import com.mojang.blaze3d.audio.Library;
-import java.util.UUID;
+import net.minecraft.client.sounds.ChannelAccess;
+import net.minecraft.client.sounds.SoundEngine;
+import net.minecraft.world.phys.Vec3;
 
 import static com.limo.emumod.client.EmuModClient.mc;
 
 public class EmuSpeaker {
-    //private final Channel source;
+    private static final double START_DISTANCE = 18;
+    private static final double STOP_DISTANCE = 24;
+    private static final int RETRY_TICKS = 20;
 
-    protected final int sampleRate;
-    protected final UUID deviceId;
+    private final int id;
+    private final int sampleRate;
+    private int retryDelay = 0;
 
-    public EmuSpeaker(UUID deviceId, int sampleRate) {
+    private EmuSoundInstance sound;
+    private volatile ChannelAccess.ChannelHandle channel;
+
+    public EmuSpeaker(int id, int sampleRate) {
+        this.id = id;
         this.sampleRate = sampleRate;
-        this.deviceId = deviceId;
-
-        //Library engine = ((SoundSystemAccessor) ((SoundManagerAccessor)
-        //        mc.getSoundManager()).emumod$soundSystem()).emumod$soundEngine();
-        //this.source = engine.acquireChannel(Library.Pool.STREAMING);
     }
 
-    public void open() {
-        //source.attachBufferStream(new EmuAudioStream(sampleRate, deviceId));
-        new Thread(() -> {
-            //while (EmuModClient.CLIENT.lastAudioData(deviceId).length == 0)
-            //    Thread.yield();
-            //mc.execute(source::play);
-        }).start();
+    public void tick(SpeakerLocator.Spot spot, Vec3 listener) {
+        if(sound != null && !mc.getSoundManager().isActive(sound))
+            stop();
+
+        double range = sound == null ? START_DISTANCE : STOP_DISTANCE;
+        if(spot == null || !spot.relative() && spot.pos().distanceToSqr(listener) > range * range) {
+            stop();
+            return;
+        }
+
+        if(sound == null)
+            start(spot);
+        else
+            move(spot);
+    }
+
+    private void start(SpeakerLocator.Spot spot) {
+        if(retryDelay > 0) {
+            retryDelay--;
+            return;
+        }
+
+        EmuSoundInstance instance = new EmuSoundInstance(id, sampleRate, spot);
+        if(mc.getSoundManager().play(instance) == SoundEngine.PlayResult.NOT_STARTED) {
+            retryDelay = RETRY_TICKS;
+            return;
+        }
+        sound = instance;
+        SoundEngine engine = ((SoundManagerAccessor) mc.getSoundManager()).emumod$soundEngine();
+        channel = ((SoundEngineAccessor) engine).emumod$channels().get(instance);
+    }
+
+    private void move(SpeakerLocator.Spot spot) {
+        ChannelAccess.ChannelHandle handle = channel;
+        if(sound == null || handle == null)
+            return;
+
+        if(sound.isRelative() != spot.relative()) {
+            handle.execute(source -> {
+                source.setRelative(spot.relative());
+                source.setSelfPosition(spot.pos());
+            });
+        }
+        sound.moveTo(spot);
+    }
+
+    public void stop() {
+        channel = null;
+        if(sound != null)
+            mc.getSoundManager().stop(sound);
+        sound = null;
+    }
+
+    public void pump() {
+        ChannelAccess.ChannelHandle handle = channel;
+        if(handle != null)
+            handle.execute(source -> refill(handle, source));
+    }
+
+    private void refill(ChannelAccess.ChannelHandle handle, Channel source) {
+        if(channel != handle)
+            return;
+        source.updateStream();
+        if(source.stopped())
+            source.play();
     }
 }

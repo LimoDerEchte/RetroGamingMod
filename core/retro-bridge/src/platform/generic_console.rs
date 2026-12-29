@@ -4,7 +4,7 @@ use rand::distr::{Alphanumeric, SampleString};
 use retro_shared::shared::shared_memory::SharedMemory;
 use std::process::{Child, Command};
 use parking_lot::{Mutex, RwLock};
-use std::sync::atomic::AtomicI32;
+use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::OnceLock;
 use std::time::{Duration};
 use dashmap::DashMap;
@@ -111,11 +111,12 @@ impl GenericConsole {
     }
 
     pub fn encode_audio_packet(&self) -> Option<Vec<u8>> {
-        if !unsafe { &*self.shared_data }.audio_changed {
+        if !unsafe { &*self.shared_data }.audio_changed.load(Ordering::Acquire) {
             return None;
         }
-        unsafe { &mut *self.shared_data }.audio_changed = false;
-        self.audio_encoder.lock().encode_frame(unsafe { &*self.shared_data }.audio_data.to_vec()).ok()
+        let samples = unsafe { &*self.shared_data }.audio_data.to_vec();
+        unsafe { &*self.shared_data }.audio_changed.store(false, Ordering::Release);
+        self.audio_encoder.lock().encode_frame(samples).ok()
     }
 
     pub fn submit_input(&mut self, port: i16, data: i16) {

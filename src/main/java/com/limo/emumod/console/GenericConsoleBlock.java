@@ -1,7 +1,6 @@
 package com.limo.emumod.console;
 
 import com.limo.emumod.EmuMod;
-import com.limo.emumod.bridge.NativeServer;
 import com.limo.emumod.network.S2C;
 import com.limo.emumod.registry.EmuItems;
 import com.limo.emumod.util.FileUtil;
@@ -63,13 +62,14 @@ public class GenericConsoleBlock extends BaseEntityBlock {
             return InteractionResult.TRY_WITH_EMPTY_HAND;
 
         UUID console = con.consoleId.consoleId();
-        if(console != null && player.isShiftKeyDown()) {
-            if(EmuMod.running.containsKey(console))
+        if(console != null && con.fileId != null && player.isShiftKeyDown()) {
+            if(EmuMod.running.containsKey(console)) {
                 EmuMod.running.get(console).stop();
-            int id = EmuMod.running.remove(console).getId();
+                int id = EmuMod.running.remove(console).getId();
 
-            PlayerLookup.all(mcs).forEach(sp -> ServerPlayNetworking.send(sp,
-                    new S2C.UpdateEmulatorPayload(console, id, 0, 0, 0, 0, 0)));
+                PlayerLookup.all(mcs).forEach(sp -> ServerPlayNetworking.send(sp,
+                        new S2C.UpdateEmulatorPayload(console, id, 0, 0, 0, 0, 0)));
+            }
 
             player.getInventory().add(con.cartridge.copyOne());
             con.cartridge = ItemContainerContents.EMPTY;

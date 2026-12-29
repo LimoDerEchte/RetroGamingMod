@@ -3,6 +3,7 @@ package com.limo.emumod.client;
 import com.limo.emumod.client.network.ClientHandler;
 import com.limo.emumod.client.network.ScreenManager;
 import com.limo.emumod.client.render.MonitorBlockEntityRenderer;
+import com.limo.emumod.client.sound.SpeakerManager;
 import com.limo.emumod.client.util.ClientFilePath;
 import com.limo.emumod.registry.EmuBlockEntities;
 import net.fabricmc.api.ClientModInitializer;
@@ -23,6 +24,7 @@ public class EmuModClient implements ClientModInitializer {
         if(!REQUIREMENTS_MET)
             return;
         ClientHandler.init();
+        SpeakerManager.init();
         BlockEntityRenderers.register(EmuBlockEntities.MONITOR, MonitorBlockEntityRenderer::new);
     }
 }

@@ -11,6 +11,7 @@ use tokio::task::JoinHandle;
 use tokio::time::Instant;
 use tracing::{error, info, warn};
 use crate::network::network_definitions::PacketType;
+use crate::util::audio::NativeAudio;
 use crate::util::display::NativeDisplay;
 use crate::util::global::RUNTIME;
 
@@ -24,6 +25,7 @@ pub struct RetroClient {
     transport: Mutex<NetcodeClientTransport>,
 
     displays: DashMap<i32, Mutex<NativeDisplay>>,
+    audio: DashMap<i32, Mutex<NativeAudio>>,
     input_packet: Mutex<Option<Vec<u8>>>,
 }
 
@@ -80,16 +82,26 @@ impl RetroClient {
             transport: Mutex::new(transport),
 
             displays: Default::default(),
+            audio: Default::default(),
             input_packet: Mutex::new(None),
         }
     }
 
     pub fn register_id(&self, id: i32, width: i32, height: i32, video_codec: i32, display_data_ptr: i64, audio_codec: i32) {
         self.displays.insert(id, Mutex::new(NativeDisplay::new(width, height, video_codec, display_data_ptr)));
+        self.audio.insert(id, Mutex::new(NativeAudio::new(audio_codec)));
     }
 
     pub fn unregister_id(&self, id: i32) {
         self.displays.remove(&id);
+        self.audio.remove(&id);
+    }
+
+    pub fn read_audio(&self, id: i32, out: &mut [i16]) {
+        match self.audio.get(&id) {
+            Some(audio) => audio.lock().read(out),
+            None => out.fill(0),
+        }
     }
 
     pub fn send_input_data(&self, id: i32, port: i16, data: i16) {
@@ -180,7 +192,10 @@ impl RetroClient {
                 });
             }
             PacketType::AudioData => {
-                // TODO
+                let stream = i32::from_be_bytes([data.remove(0), data.remove(0), data.remove(0), data.remove(0)]);
+                if let Some(audio) = self.audio.get(&stream) {
+                    audio.lock().receive(data);
+                }
             }
             _ => {
                 warn!("Received invalid packet type (client)")

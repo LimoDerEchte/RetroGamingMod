@@ -1,34 +1,35 @@
 package com.limo.emumod.client.sound;
 
-import it.unimi.dsi.fastutil.floats.FloatConsumer;
+import com.limo.emumod.client.bridge.NativeClient;
+import net.minecraft.client.sounds.AudioStream;
+import org.lwjgl.BufferUtils;
+
 import javax.sound.sampled.AudioFormat;
-import net.minecraft.client.sounds.FloatSampleSource;
-import java.util.UUID;
+import java.nio.ByteBuffer;
 
-public class EmuAudioStream implements FloatSampleSource {
+public class EmuAudioStream implements AudioStream {
+    private static final int CHUNK_SAMPLES = 960;
+
+    private final int id;
     private final AudioFormat format;
-    private final UUID uuid;
+    private final short[] samples = new short[CHUNK_SAMPLES];
 
-    public EmuAudioStream(int sampleRate, UUID uuid) {
-        this.format = new AudioFormat(AudioFormat.Encoding.PCM_SIGNED, sampleRate, 16, 2, 2, sampleRate, false);
-        this.uuid = uuid;
-    }
-
-    @Override
-    public boolean readChunk(FloatConsumer consumer) {
-        // TODO: Reimplement if streaming over java is possible
-        float[] buffer = new float[0]; // EmuModClient.CLIENT.lastAudioData(uuid);
-        if(buffer.length == 0)
-            return false;
-        for(float value : buffer) {
-            consumer.accept(value);
-        }
-        return true;
+    public EmuAudioStream(int id, int sampleRate) {
+        this.id = id;
+        this.format = new AudioFormat(sampleRate, 16, 1, true, false);
     }
 
     @Override
     public AudioFormat getFormat() {
         return format;
+    }
+
+    @Override
+    public ByteBuffer read(int size) {
+        NativeClient.readAudio(id, samples);
+        ByteBuffer buffer = BufferUtils.createByteBuffer(samples.length * Short.BYTES);
+        buffer.asShortBuffer().put(samples);
+        return buffer;
     }
 
     @Override
