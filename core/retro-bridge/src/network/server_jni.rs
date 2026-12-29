@@ -3,7 +3,6 @@ use jni::objects::{JByteArray, JClass, JObjectArray, JString};
 use jni::sys::jboolean;
 use jni::EnvUnowned;
 use tracing::{info, warn};
-use crate::util::global::RUNTIME;
 
 #[unsafe(export_name = "Java_com_limo_emumod_bridge_NativeServer_init")]
 pub extern "system" fn native_server_init<'caller>(
@@ -29,9 +28,6 @@ pub extern "system" fn native_server_init<'caller>(
             warn!("Failed to initialize RetroServer: {:?}", err);
             return Ok(false)
         }
-
-        RUNTIME.spawn(RetroServer::main_loop());
-        RUNTIME.spawn(RetroServer::video_packing_loop());
 
         info!("RetroServer initialized and started");
         Ok(true)

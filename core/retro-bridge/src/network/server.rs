@@ -4,18 +4,20 @@ use renet::{ClientId, ConnectionConfig, RenetServer};
 use renet_netcode::{ConnectToken, NetcodeServerTransport, ServerAuthentication, ServerConfig};
 use std::error::Error;
 use std::net::{SocketAddr, UdpSocket};
-use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use parking_lot::{Mutex, RwLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use renet::DefaultChannel::ReliableOrdered;
+use tokio::task::JoinHandle;
 use tokio::time::Instant;
 use tracing::{error, info, warn};
 use crate::platform::generic_console::ConsoleRegistry;
+use crate::util::global::RUNTIME;
 
 static INSTANCE: RwLock<Option<RetroServer>> = RwLock::new(None);
 
 static SHUTDOWN_REQUESTED: AtomicBool = AtomicBool::new(false);
-static RUNNING_LOOP_COUNT: AtomicI32 = AtomicI32::new(0);
+static RUNNING_LOOPS: Mutex<Vec<JoinHandle<()>>> = Mutex::new(Vec::new());
 static CLIENT_ID_INCREMENTOR: AtomicU64 = AtomicU64::new(0);
 
 pub struct RetroServer {
@@ -35,23 +37,30 @@ impl RetroServer {
     }
 
     pub fn init(max_users: i32, bind: &str, addresses: Vec<String>) -> Result<(), Box<dyn Error>> {
+        let mut loops = RUNNING_LOOPS.lock();
+        Self::stop_loops(&mut loops);
+
         INSTANCE.write().replace(RetroServer::new(max_users, bind, addresses)?);
+        loops.push(RUNTIME.spawn(Self::main_loop()));
+        loops.push(RUNTIME.spawn(Self::video_packing_loop()));
         Ok(())
     }
 
     pub fn deinit() -> Result<(), Box<dyn Error>> {
         info!("Waiting for server shutdown");
-        SHUTDOWN_REQUESTED.store(true, Ordering::Relaxed);
-        loop {
-            if RUNNING_LOOP_COUNT.load(Ordering::Relaxed) <= 0 {
-                break;
-            }
-            info!("Waiting for server shutdown");
-            std::thread::sleep(Duration::from_secs(1));
-        }
-        info!("Disposing RetroServer instance: all loops finished");
-        INSTANCE.write().take();
+        Self::stop_loops(&mut RUNNING_LOOPS.lock());
+        info!("Disposed RetroServer instance: all loops finished");
         Ok(())
+    }
+
+    fn stop_loops(loops: &mut Vec<JoinHandle<()>>) {
+        SHUTDOWN_REQUESTED.store(true, Ordering::Relaxed);
+        for running in loops.drain(..) {
+            if let Err(err) = RUNTIME.block_on(running) {
+                error!("RetroServer loop ended unexpectedly: {:?}", err);
+            }
+        }
+        INSTANCE.write().take();
     }
 
     fn new(max_users: i32, bind: &str, addresses: Vec<String>) -> Result<Self, Box<dyn Error>> {
@@ -73,7 +82,6 @@ impl RetroServer {
         };
 
         SHUTDOWN_REQUESTED.store(false, Ordering::SeqCst);
-        RUNNING_LOOP_COUNT.store(0, Ordering::SeqCst);
         CLIENT_ID_INCREMENTOR.store(0, Ordering::SeqCst);
 
         Ok(Self {
@@ -99,11 +107,9 @@ impl RetroServer {
         Ok(buf.to_vec())
     }
 
-    pub async fn main_loop() {
+    async fn main_loop() {
         let mut next = Instant::now();
         let delta = Duration::from_millis(10);
-
-        RUNNING_LOOP_COUNT.fetch_add(1, Ordering::Relaxed);
 
         loop {
             next += delta;
@@ -164,7 +170,6 @@ impl RetroServer {
         Self::with_instance(|instance| {
             instance.server.lock().disconnect_all();
 
-            RUNNING_LOOP_COUNT.fetch_sub(1, Ordering::Relaxed);
             SHUTDOWN_REQUESTED.store(true, Ordering::Relaxed);
             Ok(())
         }).expect("Failed to shutdown clientside connection");
@@ -197,11 +202,9 @@ impl RetroServer {
         }
     }
 
-    pub async fn video_packing_loop() {
+    async fn video_packing_loop() {
         let mut next = Instant::now();
         let delta = Duration::from_micros(1000000 / 60);
-
-        RUNNING_LOOP_COUNT.fetch_add(1, Ordering::Relaxed);
 
         loop {
             next += delta;
@@ -222,7 +225,5 @@ impl RetroServer {
                 tokio::time::sleep(next - now).await;
             }
         }
-
-        RUNNING_LOOP_COUNT.fetch_sub(1, Ordering::Relaxed);
     }
 }

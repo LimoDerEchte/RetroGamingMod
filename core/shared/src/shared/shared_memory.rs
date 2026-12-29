@@ -4,7 +4,7 @@
 pub struct SharedMemory {
     // Core to Bridge
     pub display_changed: bool,
-    pub display_data: [u8; 4 * 720 * 480], // Reserve 480p ARGB data
+    pub display_data: [u8; SharedMemory::DISPLAY_SIZE],
 
     pub audio_changed: bool,
     pub audio_data: [i16; SharedMemory::AUDIO_FRAME_SIZE],
@@ -16,5 +16,6 @@ pub struct SharedMemory {
 }
 
 impl SharedMemory {
+    pub const DISPLAY_SIZE: usize = 4 * 720 * 480; // 480p ARGB
     pub const AUDIO_FRAME_SIZE: usize = 1920; // 40 ms at 48 kHz
 }

@@ -6,8 +6,10 @@ use std::collections::VecDeque;
 use std::path::Path;
 use std::process::exit;
 use std::ptr;
-use std::sync::OnceLock;
+use std::sync::{Once, OnceLock};
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
+use tracing::warn;
 
 static INSTANCE: OnceLock<GenericConsole> = OnceLock::new();
 
@@ -26,6 +28,7 @@ unsafe impl Sync for GenericConsole {}
 
 impl GenericConsole {
     const SAVE_DELAY_SECONDS: u64 = 30;
+    const STOP_TIMEOUT_SECONDS: u64 = 5;
 
     pub fn init(data: *mut SharedMemory, core: &str, rom: &str, save: &str) -> Result<(), Box<dyn std::error::Error>> {
         LibRetroCore::construct_instance(core, get_directory(core).unwrap().as_str(), rom, save)?;
@@ -39,6 +42,11 @@ impl GenericConsole {
             let instance = INSTANCE.get().unwrap();
 
             if data.is_null() { return; }
+            if width as usize * height as usize * 4 > SharedMemory::DISPLAY_SIZE {
+                static OVERSIZED: Once = Once::new();
+                OVERSIZED.call_once(|| warn!("Dropping frames larger than the display buffer: {}x{}", width, height));
+                return;
+            }
             convert_data(fmt, data, width, height, pitch, unsafe{ &mut *instance.shared_data }.display_data.as_mut_ptr());
             unsafe{ &mut *instance.shared_data }.display_changed = true;
         });
@@ -83,11 +91,10 @@ impl GenericConsole {
     }
 
     pub fn run() {
-        std::thread::spawn(LibRetroCore::run_core);
-        Self::core_loop()
+        Self::core_loop(std::thread::spawn(LibRetroCore::run_core))
     }
 
-    fn core_loop() {
+    fn core_loop(core_thread: JoinHandle<()>) {
         let save_delay = Duration::from_secs(Self::SAVE_DELAY_SECONDS);
         let wait_delay = Duration::from_millis(300);
         let mut next = Instant::now() + save_delay;
@@ -109,8 +116,18 @@ impl GenericConsole {
             std::thread::sleep(wait_delay);
         }
 
+        LibRetroCore::request_stop();
+        let stop_deadline = Instant::now() + Duration::from_secs(Self::STOP_TIMEOUT_SECONDS);
+        while !core_thread.is_finished() && Instant::now() < stop_deadline {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+
         LibRetroCore::save_game();
-        LibRetroCore::deinit();
+        if core_thread.is_finished() {
+            LibRetroCore::deinit();
+        } else {
+            warn!("Core did not stop in time, skipping deinit");
+        }
         exit(0);
     }
 }

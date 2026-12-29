@@ -3,7 +3,6 @@ use jni::objects::{JByteArray, JClass};
 use jni::sys::{jboolean, jint, jlong, jshort};
 use jni::EnvUnowned;
 use tracing::{info};
-use crate::util::global::RUNTIME;
 
 #[unsafe(export_name = "Java_com_limo_emumod_client_bridge_NativeClient_init")]
 pub extern "system" fn native_client_init<'caller>(
@@ -16,8 +15,6 @@ pub extern "system" fn native_client_init<'caller>(
         let token = env.convert_byte_array(j_token)?;
 
         RetroClient::init(token);
-        RUNTIME.spawn(RetroClient::main_loop());
-        RUNTIME.spawn(RetroClient::video_receiving_loop());
 
         info!("RetroClient initialized and started");
         Ok(())

@@ -13,6 +13,15 @@ pub unsafe extern "system" fn jni_on_load(ptr: *mut sys::JavaVM, _: *mut std::os
     let vm: JavaVM = unsafe { JavaVM::from_raw(ptr) };
 
     std::thread::spawn(move || {
+        let raw = vm.get_raw();
+        let mut env = std::ptr::null_mut();
+        let mut args = sys::JavaVMAttachArgs {
+            version: JNI_VERSION_1_8,
+            name: c"Tracing Proxy".as_ptr().cast_mut(),
+            group: std::ptr::null_mut(),
+        };
+        unsafe { ((**raw).v1_4.AttachCurrentThreadAsDaemon)(raw, &mut env, (&raw mut args).cast()) };
+
         vm.attach_current_thread_with_config(
             || AttachConfig::default()
                 .thread_name(jni_str!("Tracing Proxy")),

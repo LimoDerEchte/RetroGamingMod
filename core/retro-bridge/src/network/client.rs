@@ -1,21 +1,23 @@
 use dashmap::DashMap;
 use std::error::Error;
 use std::net::UdpSocket;
-use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use parking_lot::{Mutex, RwLock};
 use renet::{ConnectionConfig, RenetClient};
 use renet::DefaultChannel::ReliableOrdered;
 use renet_netcode::{ClientAuthentication, ConnectToken, NetcodeClientTransport};
+use tokio::task::JoinHandle;
 use tokio::time::Instant;
 use tracing::{error, info, warn};
 use crate::network::network_definitions::PacketType;
 use crate::util::display::NativeDisplay;
+use crate::util::global::RUNTIME;
 
 static INSTANCE: RwLock<Option<RetroClient>> = RwLock::new(None);
 
 static SHUTDOWN_REQUESTED: AtomicBool = AtomicBool::new(false);
-static RUNNING_LOOP_COUNT: AtomicI32 = AtomicI32::new(0);
+static RUNNING_LOOPS: Mutex<Vec<JoinHandle<()>>> = Mutex::new(Vec::new());
 
 pub struct RetroClient {
     client: Mutex<RenetClient>,
@@ -41,21 +43,28 @@ impl RetroClient {
     }
 
     pub fn init(token: Vec<u8>) {
+        let mut loops = RUNNING_LOOPS.lock();
+        Self::stop_loops(&mut loops);
+
         INSTANCE.write().replace(RetroClient::new(token));
+        loops.push(RUNTIME.spawn(Self::main_loop()));
+        loops.push(RUNTIME.spawn(Self::video_receiving_loop()));
     }
 
     pub fn deinit() -> Result<(), Box<dyn Error>> {
-        SHUTDOWN_REQUESTED.store(true, Ordering::Relaxed);
-        loop {
-            if RUNNING_LOOP_COUNT.load(Ordering::Relaxed) <= 0 {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(100));
-        }
-
-        info!("Disposing RetroClient instance: all loops finished");
-        INSTANCE.write().take();
+        Self::stop_loops(&mut RUNNING_LOOPS.lock());
+        info!("Disposed RetroClient instance: all loops finished");
         Ok(())
+    }
+
+    fn stop_loops(loops: &mut Vec<JoinHandle<()>>) {
+        SHUTDOWN_REQUESTED.store(true, Ordering::Relaxed);
+        for running in loops.drain(..) {
+            if let Err(err) = RUNTIME.block_on(running) {
+                error!("RetroClient loop ended unexpectedly: {:?}", err);
+            }
+        }
+        INSTANCE.write().take();
     }
 
     fn new(token: Vec<u8>) -> Self {
@@ -65,7 +74,6 @@ impl RetroClient {
         let transport = NetcodeClientTransport::new(now, ClientAuthentication::Secure { connect_token: token }, socket).unwrap();
 
         SHUTDOWN_REQUESTED.store(false, Ordering::SeqCst);
-        RUNNING_LOOP_COUNT.store(0, Ordering::SeqCst);
 
         Self {
             client: Mutex::new(RenetClient::new(ConnectionConfig::default())),
@@ -96,11 +104,9 @@ impl RetroClient {
         *lock = Some(pak);
     }
 
-    pub async fn main_loop() {
+    async fn main_loop() {
         let mut next = Instant::now();
         let delta = Duration::from_millis(10);
-
-        RUNNING_LOOP_COUNT.fetch_add(1, Ordering::Relaxed);
 
         loop {
             next += delta;
@@ -156,7 +162,6 @@ impl RetroClient {
         Self::with_instance(|instance| {
             instance.client.lock().disconnect();
 
-            RUNNING_LOOP_COUNT.fetch_sub(1, Ordering::Relaxed);
             SHUTDOWN_REQUESTED.store(true, Ordering::Relaxed);
             Ok(())
         }).expect("Failed to shutdown clientside connection");
@@ -183,11 +188,9 @@ impl RetroClient {
         }
     }
 
-    pub async fn video_receiving_loop() {
+    async fn video_receiving_loop() {
         let mut next = Instant::now();
         let delta = Duration::from_micros(1000000 / 60);
-
-        RUNNING_LOOP_COUNT.fetch_add(1, Ordering::Relaxed);
 
         loop {
             next += delta;
@@ -219,8 +222,6 @@ impl RetroClient {
                 tokio::time::sleep(next - now).await;
             }
         }
-
-        RUNNING_LOOP_COUNT.fetch_sub(1, Ordering::Relaxed);
     }
 
     pub fn is_connected(&self) -> bool {

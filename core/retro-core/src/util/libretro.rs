@@ -5,7 +5,8 @@ use std::fs::File;
 use std::io::{Read, Write};
 use std::mem::MaybeUninit;
 use std::{ptr, slice};
-use std::sync::{OnceLock};
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use libloading::Library;
 use parking_lot::{Mutex, RwLock};
@@ -23,6 +24,7 @@ pub struct RetroGameInfo {
 }
 
 static INSTANCE: RwLock<Option<LibRetroCore>> = RwLock::new(None);
+static STOP_REQUESTED: AtomicBool = AtomicBool::new(false);
 static CONTENT_DIR: OnceLock<CString> = OnceLock::new();
 
 static RETRO_INIT: OnceLock<unsafe extern "C" fn()> = OnceLock::new();
@@ -239,7 +241,7 @@ impl LibRetroCore {
         info!("Starting main loop at {:?} fps", fps);
 
         let mut next = Instant::now();
-        loop {
+        while !STOP_REQUESTED.load(Ordering::Relaxed) {
             unsafe { RETRO_RUN.wait()() };
 
             next += frame_time;
@@ -251,6 +253,10 @@ impl LibRetroCore {
                 warn!("Main loop lagging behind!")
             }
         }
+    }
+
+    pub fn request_stop() {
+        STOP_REQUESTED.store(true, Ordering::Relaxed);
     }
 
     pub fn set_video_callback(callback: fn(fmt: retro_pixel_format, data: *const u8, width: u32, height: u32, pitch: u32)) {
