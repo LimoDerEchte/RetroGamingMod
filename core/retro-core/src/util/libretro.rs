@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use libloading::Library;
 use parking_lot::{Mutex, RwLock};
 use rust_libretro_sys::*;
-use rust_libretro_sys::retro_pixel_format::{RETRO_PIXEL_FORMAT_RGB565, RETRO_PIXEL_FORMAT_XRGB8888};
+use rust_libretro_sys::retro_pixel_format::{RETRO_PIXEL_FORMAT_0RGB1555, RETRO_PIXEL_FORMAT_RGB565};
 use tracing::{debug, error, info, warn};
 
 #[repr(C)]
@@ -51,7 +51,7 @@ pub unsafe extern "C" fn rust_log_trampoline_receiver(level: retro_log_level, ms
     let buf: &mut Vec<String> = guard.as_mut();
 
     let message = unsafe{ CStr::from_ptr(msg) }.to_string_lossy().to_string();
-    let is_no_line = message.ends_with('\n');
+    let is_no_line = !message.ends_with('\n');
     buf.push(message);
 
     if is_no_line {
@@ -221,8 +221,8 @@ impl LibRetroCore {
             save_path: save_path.to_string(),
 
             fps: 60.0,
-            saving_supported: false,
-            pixel_format: RETRO_PIXEL_FORMAT_XRGB8888,
+            saving_supported: true,
+            pixel_format: RETRO_PIXEL_FORMAT_0RGB1555,
             environment_variables: Default::default(),
             environment_vars_updated: 0,
 
@@ -360,7 +360,7 @@ impl LibRetroCore {
                 return Ok(())
             }
 
-            let save_path = INSTANCE.read().as_ref().unwrap().rom_path.clone();
+            let save_path = INSTANCE.read().as_ref().unwrap().save_path.clone();
             match File::open(&save_path) {
                 Ok(mut file) => {
                     let mut buffer = Vec::new();

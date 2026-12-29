@@ -43,6 +43,7 @@ pub unsafe extern "system" fn jni_on_load(ptr: *mut sys::JavaVM, _: *mut std::os
                         jni_sig!((message: java.lang.String) -> void),
                         &[ JValue::Object(&msg) ]
                     )?;
+                    env.delete_local_ref(msg);
                 }
             }
         ).expect("Failed to attach current thread to JVM!");

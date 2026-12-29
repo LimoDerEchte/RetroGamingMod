@@ -22,7 +22,7 @@ impl AudioDecoder for AudioDecoderOpus {
         let mut output_buffer = vec![0i16; SharedMemory::AUDIO_FRAME_SIZE];
         let size = self.decoder.decode(data.as_slice(), output_buffer.as_mut_slice(), false)?;
 
-        output_buffer.truncate(size);
+        output_buffer.truncate(size * 2);
         Ok(output_buffer)
     }
 }

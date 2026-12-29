@@ -1,7 +1,7 @@
 use rav1e::{Config, Context, EncoderConfig};
 use rav1e::data::Rational;
 use tracing::warn;
-use yuv::{rgba_to_sharp_yuv420, BufferStoreMut, SharpYuvGammaTransfer, YuvPlanarImageMut, YuvRange, YuvStandardMatrix};
+use yuv::{bgra_to_sharp_yuv420, BufferStoreMut, SharpYuvGammaTransfer, YuvPlanarImageMut, YuvRange, YuvStandardMatrix};
 
 pub trait VideoEncoder: Send {
     fn new(width: u32, height: u32) -> Self where Self: Sized;
@@ -24,6 +24,7 @@ impl VideoEncoder for VideoEncoderAV1 {
         // Realtime settings
         config.low_latency = true;
         config.error_resilient = true;
+        config.speed_settings.rdo_lookahead_frames = 1;
 
         // FPS settings
         config.time_base = Rational::new(1, 60);
@@ -57,7 +58,7 @@ impl VideoEncoder for VideoEncoderAV1 {
             v_plane: v, v_stride: self.width as u32 / 2,
         };
 
-        if let Err(err) = rgba_to_sharp_yuv420(
+        if let Err(err) = bgra_to_sharp_yuv420(
             &mut planar_image, data.as_slice(), self.width as u32 * 4,
             YuvRange::Limited, YuvStandardMatrix::Bt709, SharpYuvGammaTransfer::Rec709
         ) {

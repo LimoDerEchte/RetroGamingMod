@@ -45,7 +45,7 @@ pub extern "system" fn native_client_connected<'caller>(
     unowned.with_env(|_| -> Result<_, jni::errors::Error> {
         Ok(RetroClient::with_instance(|instance| {
             Ok(instance.is_connected())
-        }).unwrap())
+        }).unwrap_or(false))
     }).resolve::<jni::errors::ThrowRuntimeExAndDefault>()
 }
 

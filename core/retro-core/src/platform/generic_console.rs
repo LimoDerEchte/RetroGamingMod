@@ -38,6 +38,7 @@ impl GenericConsole {
         LibRetroCore::set_video_callback(|fmt, data, width, height, pitch| {
             let instance = INSTANCE.get().unwrap();
 
+            if data.is_null() { return; }
             convert_data(fmt, data, width, height, pitch, unsafe{ &mut *instance.shared_data }.display_data.as_mut_ptr());
             unsafe{ &mut *instance.shared_data }.display_changed = true;
         });
@@ -49,12 +50,15 @@ impl GenericConsole {
             let samples = pitch * 2;
             for i in 0..samples {
                 buffer.push_back(unsafe {
-                    ptr::read_unaligned(data.add(i * 2))
+                    ptr::read_unaligned(data.add(i))
                 })
             }
 
+            let excess = buffer.len().saturating_sub(SharedMemory::AUDIO_FRAME_SIZE * 5);
+            buffer.drain(..excess);
+
             let data = unsafe{ &mut *instance.shared_data }.audio_data.as_mut_ptr();
-            while buffer.len() > SharedMemory::AUDIO_FRAME_SIZE {
+            while !unsafe{ &*instance.shared_data }.audio_changed && buffer.len() >= SharedMemory::AUDIO_FRAME_SIZE {
                 for i in 0..SharedMemory::AUDIO_FRAME_SIZE {
                     unsafe {
                         ptr::write_unaligned(data.add(i), buffer.pop_front().unwrap());
@@ -68,7 +72,7 @@ impl GenericConsole {
         LibRetroCore::set_input_callback(|port, id| {
             let instance = INSTANCE.get().unwrap();
 
-            match unsafe{ &*instance.shared_data }.controls[port as usize] & 1 << id {
+            match unsafe{ &*instance.shared_data }.controls.get(port as usize).map_or(0, |c| c.checked_shr(id).unwrap_or(0) & 1) {
                 1 => 0x7FFF,
                 _ => 0,
             }

@@ -1,3 +1,4 @@
+use std::collections::VecDeque;
 use std::error::Error;
 use rand::distr::{Alphanumeric, SampleString};
 use retro_shared::shared::shared_memory::SharedMemory;
@@ -18,6 +19,7 @@ use crate::codec::video_encoder::{VideoEncoder, VideoEncoderAV1};
 pub struct GenericConsole {
     audio_encoder: Mutex<Box<dyn AudioEncoder>>,
     video_encoder: Mutex<Box<dyn VideoEncoder>>,
+    video_packets: Mutex<VecDeque<Vec<u8>>>,
 
     shared_id: String,
     shared_segment: Shmem,
@@ -30,7 +32,7 @@ unsafe impl Sync for GenericConsole {}
 
 impl GenericConsole {
     pub fn new(width: i32, height: i32, video_codec: i32, audio_codec: i32) -> Self {
-        let mem_id = Alphanumeric.sample_string(&mut rand::rng(), 60);
+        let mem_id = Alphanumeric.sample_string(&mut rand::rng(), 30);
         let shared_memory = ShmemConf::new()
             .os_id(mem_id.clone())
             .size(size_of::<SharedMemory>())
@@ -54,6 +56,8 @@ impl GenericConsole {
                     VideoEncoderAV1::new(width as u32, height as u32)
                 }
             })),
+
+            video_packets: Default::default(),
 
             shared_id: mem_id,
             shared_segment: shared_memory,
@@ -92,12 +96,17 @@ impl GenericConsole {
     }
 
     pub fn retrieve_video_packet(&self) -> Option<Vec<u8>> {
-        self.video_encoder.lock().retrieve_packet()
+        self.video_packets.lock().pop_front()
     }
 
     pub fn encode_video_frame(&self) {
         if unsafe { &*self.shared_data }.display_changed {
-            self.video_encoder.lock().submit_frame(unsafe { &*self.shared_data }.display_data.to_vec())
+            unsafe { &mut *self.shared_data }.display_changed = false;
+            let mut encoder = self.video_encoder.lock();
+            encoder.submit_frame(unsafe { &*self.shared_data }.display_data.to_vec());
+            while let Some(packet) = encoder.retrieve_packet() {
+                self.video_packets.lock().push_back(packet);
+            }
         }
     }
 
@@ -105,11 +114,12 @@ impl GenericConsole {
         if !unsafe { &*self.shared_data }.audio_changed {
             return None;
         }
+        unsafe { &mut *self.shared_data }.audio_changed = false;
         self.audio_encoder.lock().encode_frame(unsafe { &*self.shared_data }.audio_data.to_vec()).ok()
     }
 
     pub fn submit_input(&mut self, port: i16, data: i16) {
-        unsafe { &mut *self.shared_data }.controls[port as usize] = data as u16
+        unsafe { &mut *self.shared_data }.controls.get_mut(port as usize).map(|control| *control = data as u16);
     }
 }
 

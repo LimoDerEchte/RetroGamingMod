@@ -34,17 +34,16 @@ impl NativeDisplay {
     }
 
     pub fn changed(&mut self) -> bool {
-        self.changed
+        std::mem::take(&mut self.changed)
     }
 
     pub fn receive(&mut self, pak: Vec<u8>) {
-        warn!("Received vid pak");
         (*self.decoder).submit_packet(pak);
     }
 
     pub fn try_transmit(&mut self) {
         if let Some(data) = self.decoder.retrieve_frame() {
-            warn!("Found frame");
+            self.changed = true;
             unsafe {
                 self.data.copy_from(data.as_ptr(), data.len());
             }

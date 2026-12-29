@@ -147,6 +147,7 @@ impl RetroClient {
             if now > next {
                 warn!("RetroClient main loop lagging behind!");
                 next = now;
+                tokio::task::yield_now().await;
             } else {
                 tokio::time::sleep(next - now).await;
             }
@@ -213,6 +214,7 @@ impl RetroClient {
             if now > next {
                 warn!("RetroClient video reception loop lagging behind!");
                 next = now;
+                tokio::task::yield_now().await;
             } else {
                 tokio::time::sleep(next - now).await;
             }

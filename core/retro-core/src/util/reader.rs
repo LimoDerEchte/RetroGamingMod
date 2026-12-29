@@ -9,7 +9,7 @@ fn rgb565_to_rgb8888(pixel: u16) -> u32 {
 
     let r8 = (r * 0xFF / 0x1F) << 16;
     let g8 = (g * 0xFF / 0x3F) << 8;
-    let b8 = b * 0xFF;
+    let b8 = b * 0xFF / 0x1F;
 
     0xFF000000 | r8 | g8 | b8
 }
@@ -21,7 +21,7 @@ fn rgb1555_to_rgb8888(pixel: u16) -> u32 {
 
     let r8 = (r * 0xFF / 0x1F) << 16;
     let g8 = (g * 0xFF / 0x1F) << 8;
-    let b8 = b * 0xFF;
+    let b8 = b * 0xFF / 0x1F;
 
     0xFF000000 | r8 | g8 | b8
 }
@@ -38,7 +38,7 @@ pub fn convert_data(format: retro_pixel_format, data: *const u8, width: u32, hei
                     let row = unsafe { data.add((y * pitch) as usize) };
                     for x in 0..(width * 4) {
                         unsafe {
-                            ptr::write_unaligned(dst.add((y * width + x) as usize), ptr::read_unaligned(row.add(x as usize)))
+                            ptr::write_unaligned(dst.add((y * width * 4 + x) as usize), ptr::read_unaligned(row.add(x as usize)))
                         }
                     }
                 }
@@ -56,7 +56,7 @@ pub fn convert_data(format: retro_pixel_format, data: *const u8, width: u32, hei
                     unsafe {
                         let val = ptr::read_unaligned(row.add((x * 2) as usize) as *const u16);
                         let parts = converter(val).to_le_bytes();
-                        ptr::copy(parts.as_ptr(), dst.add((y * width + x * 4) as usize), 4);
+                        ptr::copy(parts.as_ptr(), dst.add(((y * width + x) * 4) as usize), 4);
                     }
                 }
             }

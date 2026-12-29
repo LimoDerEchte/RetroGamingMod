@@ -1,6 +1,6 @@
 use dav1d::PlanarImageComponent;
 use tracing::warn;
-use yuv::{yuv420_to_bgr, YuvPlanarImage, YuvRange, YuvStandardMatrix};
+use yuv::{yuv420_to_rgba, YuvPlanarImage, YuvRange, YuvStandardMatrix};
 
 pub trait VideoDecoder: Send {
     fn new(width: u32, height: u32) -> Self where Self: Sized;
@@ -29,10 +29,10 @@ impl VideoDecoder for VideoDecoderAV1 {
     }
 
     fn submit_packet(&mut self, data: Vec<u8>) {
+        while self.decoder.send_pending_data().is_err_and(|err| err.is_again()) { let _ = self.decoder.get_picture(); }
         if self.decoder.send_data(data, None, None, None).is_err() {
             warn!("Failed to submit video packet to dav1d");
         }
-        warn!("Video packet submitted");
     }
 
     fn retrieve_frame(&mut self) -> Option<Vec<u8>> {
@@ -52,10 +52,10 @@ impl VideoDecoder for VideoDecoderAV1 {
             width: self.width, height: self.height,
         };
 
-        let mut bgr = vec![0u8; (self.width * self.height * 3) as usize];
+        let mut bgr = vec![0u8; (self.width * self.height * 4) as usize];
 
-        if let Err(err) = yuv420_to_bgr(
-            &planar_image, bgr.as_mut_slice(), self.width * 3,
+        if let Err(err) = yuv420_to_rgba(
+            &planar_image, bgr.as_mut_slice(), self.width * 4,
             YuvRange::Limited, YuvStandardMatrix::Bt709
         ) {
             warn!("Failed to convert yuv420 to bgr: {:?}", err);

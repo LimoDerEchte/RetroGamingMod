@@ -48,6 +48,6 @@ impl JavaLoggingSubscriber {
 
 impl<T: tracing::Subscriber> Layer<T> for JavaLoggingSubscriber {
     fn on_event(&self, event: &Event<'_>, _ctx: Context<'_, T>) {
-        self.sender.send(JavaLoggingEvent::new(event)).unwrap();
+        let _ = self.sender.send(JavaLoggingEvent::new(event));
     }
 }

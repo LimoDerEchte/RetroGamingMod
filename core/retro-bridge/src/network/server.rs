@@ -126,12 +126,12 @@ impl RetroServer {
                 }
 
                 let packets: Mutex<Vec<Vec<u8>>> = Mutex::new(Vec::new());
-                ConsoleRegistry::foreach(|_, console| {
+                ConsoleRegistry::foreach(|id, console| {
                     while let Some(pak) = console.retrieve_video_packet() {
-                        packets.lock().push(pak);
+                        packets.lock().push([&[PacketType::VideoData as u8][..], &id.to_be_bytes(), &pak].concat());
                     }
                     while let Some(pak) = console.encode_audio_packet() {
-                        packets.lock().push(pak);
+                        packets.lock().push([&[PacketType::AudioData as u8][..], &id.to_be_bytes(), &pak].concat());
                     }
                 });
 
@@ -155,6 +155,7 @@ impl RetroServer {
             if now > next {
                 warn!("RetroServer main loop lagging behind!");
                 next = now;
+                tokio::task::yield_now().await;
             } else {
                 tokio::time::sleep(next - now).await;
             }
@@ -170,6 +171,7 @@ impl RetroServer {
     }
 
     fn handle_packet(&self, client: ClientId, mut data: Vec<u8>) {
+        if data.is_empty() { return; }
         let packet_type: PacketType = From::from(data[0]);
         data.remove(0);
 
@@ -187,7 +189,7 @@ impl RetroServer {
                 ConsoleRegistry::with_console(id, |console| {
                     console.submit_input(port, data);
                     Ok(())
-                }).expect("Failed to submit input");
+                }).unwrap_or_else(|err| warn!("Failed to submit input: {:?}", err));
             }
             _ => {
                 warn!("Received invalid packet type (client)")
@@ -208,13 +210,14 @@ impl RetroServer {
                 break;
             }
 
-            ConsoleRegistry::foreach(|_, console| {
+            tokio::task::block_in_place(|| ConsoleRegistry::foreach(|_, console| {
                 console.encode_video_frame();
-            });
+            }));
 
             let now = Instant::now();
             if now > next {
                 next = now;
+                tokio::task::yield_now().await;
             } else {
                 tokio::time::sleep(next - now).await;
             }
