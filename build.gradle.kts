@@ -94,7 +94,6 @@ java {
 }
 
 tasks.jar {
-    // TODO: Rework this to download or use artifacts from core compile
     from("LICENSE") {
         rename { "${it}_${project.property("archives_base_name")}" }
     }
@@ -105,4 +104,24 @@ tasks.jar {
         into("lib")
     }
     duplicatesStrategy = DuplicatesStrategy.INCLUDE
+}
+
+val buildCore by tasks.registering(Exec::class) {
+    description = "Build all native libs"
+    workingDir("core")
+    commandLine("cargo", "build", "-p", "retro-bridge", "-p", "retro-core")
+}
+
+val copyCore by tasks.registering(Copy::class) {
+    description = "Copies native libs for runs and builds"
+    dependsOn(buildCore)
+    from("core/target/debug") {
+        include("libretro_bridge.so", "libretro_bridge.dylib", "retro_bridge.dll", "retro-core", "retro-core.exe")
+        rename("retro_bridge", "bridge")
+    }
+    into("run/retroGamingRequired")
+}
+
+tasks.processResources {
+    dependsOn(copyCore)
 }
