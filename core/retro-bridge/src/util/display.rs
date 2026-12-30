@@ -1,5 +1,5 @@
 use tracing::warn;
-use crate::codec::video_decoder::{VideoDecoder, VideoDecoderAV1};
+use crate::codec::video_decoder::{VideoDecoder, VideoDecoderAV1, VideoDecoderRetroCodec};
 
 #[allow(unused)]
 pub struct NativeDisplay {
@@ -19,13 +19,14 @@ impl NativeDisplay {
     pub fn new(width: i32, height: i32, codec: i32, data_ptr: i64) -> Self {
         NativeDisplay {
             data: data_ptr as *mut u8,
-            decoder: Box::new(match codec {
-                0 => VideoDecoderAV1::new(width as u32, height as u32),
+            decoder: match codec {
+                0 => Box::new(VideoDecoderRetroCodec::new(width as u32, height as u32)),
+                1 => Box::new(VideoDecoderAV1::new(width as u32, height as u32)),
                 _ => {
-                    warn!("Invalid video codec supplied (ID {:?}). Falling back to AV1", codec);
-                    VideoDecoderAV1::new(width as u32, height as u32)
+                    warn!("Invalid video codec supplied (ID {:?}). Falling back to RetroCodec", codec);
+                    Box::new(VideoDecoderRetroCodec::new(width as u32, height as u32))
                 }
-            }),
+            },
             changed: false,
             width,
             height,

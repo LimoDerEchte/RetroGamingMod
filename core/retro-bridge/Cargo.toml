@@ -26,6 +26,7 @@ opus = "0.3.1"
 parking_lot = "0.12.5"
 dashmap = "7.0.0-rc2"
 once_cell = "1.21.4"
+retro_codec = "0.1.1"
 crossbeam-channel = "0.5.15"
 tokio = {  version = "1.52.1", features = [
     "rt-multi-thread",

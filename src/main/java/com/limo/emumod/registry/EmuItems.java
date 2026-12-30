@@ -37,22 +37,22 @@ public class EmuItems {
     public static final Item GAMEBOY_CARTRIDGE = register(new LinkedCartridgeItem(ItemId.Registry.GAMEBOY_CARTRIDGE,
             "gb", () -> GenericHandheldItem.link = null, (_, file, console) ->
             runGenericConsole(RequirementManager.gearBoy, file, console, "gb", 160, 144,
-                    VideoCodec.AV1, AudioCodec.Opus, 44100)), ItemId.Registry.GAMEBOY_CARTRIDGE);
+                    VideoCodec.RetroCodec, AudioCodec.Opus, 44100)), ItemId.Registry.GAMEBOY_CARTRIDGE);
 
     public static final Item GAMEBOY_COLOR_CARTRIDGE = register(new LinkedCartridgeItem(ItemId.Registry.GAMEBOY_COLOR_CARTRIDGE,
             "gbc", () -> GenericHandheldItem.link = null, (_, file, console) ->
             runGenericConsole(RequirementManager.gearBoy, file, console, "gbc", 160, 144,
-                    VideoCodec.AV1, AudioCodec.Opus, 44100)), ItemId.Registry.GAMEBOY_COLOR_CARTRIDGE);
+                    VideoCodec.RetroCodec, AudioCodec.Opus, 44100)), ItemId.Registry.GAMEBOY_COLOR_CARTRIDGE);
 
     public static final Item GAMEBOY_ADVANCE_CARTRIDGE = register(new LinkedCartridgeItem(ItemId.Registry.GAMEBOY_ADVANCE_CARTRIDGE,
             "gba", () -> GenericHandheldItem.link = null, (_, file, console) ->
             runGenericConsole(RequirementManager.beetleGBA, file, console, "gba", 240, 160,
-                    VideoCodec.AV1, AudioCodec.Opus, 44100)), ItemId.Registry.GAMEBOY_ADVANCE_CARTRIDGE);
+                    VideoCodec.RetroCodec, AudioCodec.Opus, 44100)), ItemId.Registry.GAMEBOY_ADVANCE_CARTRIDGE);
 
     public static final Item GAME_GEAR_CARTRIDGE = register(new LinkedCartridgeItem(ItemId.Registry.GAME_GEAR_CARTRIDGE,
             "gg", () -> GenericHandheldItem.link = null, (user, file, console) ->
             runGenericConsoleWithBios(user, RequirementManager.genesisPlusGX, "bios.gg", file, console, "gg", 160, 144,
-                    VideoCodec.AV1, AudioCodec.Opus, 44100)), ItemId.Registry.GAME_GEAR_CARTRIDGE);
+                    VideoCodec.RetroCodec, AudioCodec.Opus, 44100)), ItemId.Registry.GAME_GEAR_CARTRIDGE);
 
     public static final Item GAMEBOY = register(new GenericHandheldItem(ItemId.Registry.GAMEBOY,
             NetworkId.ScreenType.GAMEBOY, GAMEBOY_CARTRIDGE), ItemId.Registry.GAMEBOY);

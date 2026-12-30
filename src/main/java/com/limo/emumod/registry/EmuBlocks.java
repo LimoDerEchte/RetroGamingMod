@@ -18,7 +18,7 @@ public class EmuBlocks {
 
     public static final Block NES = register(new GenericConsoleBlock(BlockId.Registry.NES, EmuItems.NES_CARTRIDGE, "nes",
             (_, file, console) -> runGenericConsole(RequirementManager.FCEUmm, file, console,
-                    "nes", 256, 240, VideoCodec.AV1, AudioCodec.Opus, 48000)), BlockId.Registry.NES);
+                    "nes", 256, 240, VideoCodec.RetroCodec, AudioCodec.Opus, 48000)), BlockId.Registry.NES);
 
     public static Block register(Block block, ResourceKey<Block> blockKey) {
         return Registry.register(BuiltInRegistries.BLOCK, blockKey, block);

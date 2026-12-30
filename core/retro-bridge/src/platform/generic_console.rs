@@ -13,7 +13,7 @@ use shared_memory::{Shmem, ShmemConf};
 use tracing::{info, warn};
 use wait_timeout::ChildExt;
 use crate::codec::audio_encoder::{AudioEncoder, AudioEncoderOpus};
-use crate::codec::video_encoder::{VideoEncoder, VideoEncoderAV1};
+use crate::codec::video_encoder::{VideoEncoder, VideoEncoderAV1, VideoEncoderRetroCodec};
 
 #[allow(unused)]
 pub struct GenericConsole {
@@ -42,20 +42,21 @@ impl GenericConsole {
         let data = shared_memory.as_ptr() as *mut SharedMemory;
 
         Self {
-            audio_encoder: Mutex::new(Box::new(match audio_codec {
-                0 => AudioEncoderOpus::new(),
+            audio_encoder: Mutex::new(match audio_codec {
+                0 => Box::new(AudioEncoderOpus::new()),
                 _ => {
                     warn!("Invalid audio codec supplied (ID {:?}). Falling back to Opus", audio_codec);
-                    AudioEncoderOpus::new()
+                    Box::new(AudioEncoderOpus::new())
                 }
-            })),
-            video_encoder: Mutex::new(Box::new(match video_codec {
-                0 => VideoEncoderAV1::new(width as u32, height as u32),
+            }),
+            video_encoder: Mutex::new(match video_codec {
+                0 => Box::new(VideoEncoderRetroCodec::new(width as u32, height as u32)),
+                1 => Box::new(VideoEncoderAV1::new(width as u32, height as u32)),
                 _ => {
-                    warn!("Invalid video codec supplied (ID {:?}). Falling back to AV1", video_codec);
-                    VideoEncoderAV1::new(width as u32, height as u32)
+                    warn!("Invalid video codec supplied (ID {:?}). Falling back to RetroCodec", video_codec);
+                    Box::new(VideoEncoderRetroCodec::new(width as u32, height as u32))
                 }
-            })),
+            }),
 
             video_packets: Default::default(),
 

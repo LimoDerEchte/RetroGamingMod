@@ -1,5 +1,8 @@
+use std::collections::VecDeque;
 use rav1e::{Config, Context, EncoderConfig};
 use rav1e::data::Rational;
+use retro_codec::{Encoder};
+use retro_codec::layout::Bytes;
 use tracing::warn;
 use yuv::{bgra_to_sharp_yuv420, BufferStoreMut, SharpYuvGammaTransfer, YuvPlanarImageMut, YuvRange, YuvStandardMatrix};
 
@@ -7,6 +10,35 @@ pub trait VideoEncoder: Send {
     fn new(width: u32, height: u32) -> Self where Self: Sized;
     fn submit_frame(&mut self, data: Vec<u8>);
     fn retrieve_packet(&mut self) -> Option<Vec<u8>>;
+}
+
+pub struct VideoEncoderRetroCodec {
+    width: usize,
+    encoder: Encoder,
+    outgoing_queue: VecDeque<Vec<u8>>,
+}
+
+impl VideoEncoder for VideoEncoderRetroCodec {
+    fn new(width: u32, height: u32) -> Self {
+        let config = retro_codec::Config::new(width as usize, height as usize)
+            .keyframe_interval(120);
+        Self {
+            width: width as usize,
+            encoder: Encoder::new(config).expect("Failed to initialize retro codec video encoder"),
+            outgoing_queue: VecDeque::new(),
+        }
+    }
+
+    fn submit_frame(&mut self, data: Vec<u8>) {
+        match self.encoder.encode_from(Bytes::Bgra, data.as_slice(), self.width * 4) {
+            Ok(pak) => self.outgoing_queue.push_back(Vec::from(pak)),
+            Err(err) => warn!("Failed to encode video frame: {:?}", err),
+        }
+    }
+
+    fn retrieve_packet(&mut self) -> Option<Vec<u8>> {
+        self.outgoing_queue.pop_front()
+    }
 }
 
 pub struct VideoEncoderAV1 {
