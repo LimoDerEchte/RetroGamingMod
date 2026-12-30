@@ -118,7 +118,7 @@ impl RetroClient {
 
     async fn main_loop() {
         let mut next = Instant::now();
-        let delta = Duration::from_millis(10);
+        let delta = Duration::from_nanos(1_000_000_000 / 60);
 
         loop {
             next += delta;
