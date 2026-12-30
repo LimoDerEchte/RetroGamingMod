@@ -1,9 +1,9 @@
-use std::collections::VecDeque;
 use dav1d::PlanarImageComponent;
-use retro_codec::{Decoder};
+use retro_codec::{AsyncDecoder, Decoder};
 use retro_codec::layout::Bytes;
 use tracing::warn;
 use yuv::{yuv420_to_rgba, YuvPlanarImage, YuvRange, YuvStandardMatrix};
+use crate::util::global::RUNTIME;
 
 pub trait VideoDecoder: Send {
     fn new(width: u32, height: u32) -> Self where Self: Sized;
@@ -12,36 +12,32 @@ pub trait VideoDecoder: Send {
 }
 
 pub struct VideoDecoderRetroCodec {
-    width: usize,
-    height: usize,
-    decoder: Decoder,
-    frame_queue: VecDeque<Vec<u8>>,
+    decoder: AsyncDecoder<Bytes>,
 }
 
 impl VideoDecoder for VideoDecoderRetroCodec {
     fn new(width: u32, height: u32) -> Self
     {
         Self {
-            width: width as usize,
-            height: height as usize,
-            decoder: Decoder::with_max_size(width as usize, height as usize),
-            frame_queue: VecDeque::new(),
+            decoder: AsyncDecoder::new(
+                Decoder::with_max_size(width as usize, height as usize),
+                Bytes::Rgba, RUNTIME.handle()
+            )
         }
     }
 
     fn submit_packet(&mut self, data: Vec<u8>) {
-        let mut frame_buf = vec![0u8; self.width * self.height * 4];
-        match self.decoder.decode(data.as_slice()) {
-            Ok(frame) => match frame.write_to(Bytes::Rgba, frame_buf.as_mut_slice(), self.width * 4) {
-                Ok(()) => self.frame_queue.push_back(frame_buf),
-                Err(err) => warn!("Failed to write video frame: {:?}", err),
-            },
-            Err(err) => warn!("Failed to decode video packet: {:?}", err),
+        if let Err(e) = self.decoder.submit(data) {
+            warn!("Failed to submit packet: {:?}", e);
         }
     }
 
     fn retrieve_frame(&mut self) -> Option<Vec<u8>> {
-        self.frame_queue.pop_front()
+        self.decoder.retrieve().and_then(|result| {
+            result.map(|frame| frame.data).inspect_err(|e| {
+                warn!("Failed to retrieve frame: {:?}", e);
+            }).ok()
+        })
     }
 }
 

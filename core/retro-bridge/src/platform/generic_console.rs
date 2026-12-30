@@ -101,13 +101,13 @@ impl GenericConsole {
     }
 
     pub fn encode_video_frame(&self) {
+        let mut encoder = self.video_encoder.lock();
         if unsafe { &*self.shared_data }.display_changed {
             unsafe { &mut *self.shared_data }.display_changed = false;
-            let mut encoder = self.video_encoder.lock();
             encoder.submit_frame(unsafe { &*self.shared_data }.display_data.to_vec());
-            while let Some(packet) = encoder.retrieve_packet() {
-                self.video_packets.lock().push_back(packet);
-            }
+        }
+        while let Some(packet) = encoder.retrieve_packet() {
+            self.video_packets.lock().push_back(packet);
         }
     }
 
