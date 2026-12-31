@@ -3,7 +3,7 @@ package com.limo.emumod.client.screen;
 import com.limo.emumod.EmuMod;
 import com.limo.emumod.network.C2S;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -59,10 +59,10 @@ public class CartridgeScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
-        ctx.drawCenteredString(font, Component.translatable("gui.emumod.cartridge.title"), width / 2, height / 2 - 40, Color.WHITE.getRGB());
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        context.centeredText(font, Component.translatable("gui.emumod.cartridge.title"), width / 2, height / 2 - 40, Color.WHITE.getRGB());
         if(failMessage != null)
-            ctx.drawCenteredString(font, failMessage, width / 2, height / 2 + 35, Color.RED.getRGB());
-        super.render(ctx, mouseX, mouseY, delta);
+            context.centeredText(font, failMessage, width / 2, height / 2 + 35, Color.RED.getRGB());
+        super.extractRenderState(context);
     }
 }
