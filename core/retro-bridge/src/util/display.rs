@@ -20,8 +20,8 @@ impl NativeDisplay {
         NativeDisplay {
             data: data_ptr as *mut u8,
             decoder: match codec {
-                0 => Box::new(VideoDecoderRetroCodec::new(width as u32, height as u32)),
-                1 => Box::new(VideoDecoderAV1::new(width as u32, height as u32)),
+                0 | 1 => Box::new(VideoDecoderRetroCodec::new(width as u32, height as u32)),
+                2 => Box::new(VideoDecoderAV1::new(width as u32, height as u32)),
                 _ => {
                     warn!("Invalid video codec supplied (ID {:?}). Falling back to RetroCodec", codec);
                     Box::new(VideoDecoderRetroCodec::new(width as u32, height as u32))

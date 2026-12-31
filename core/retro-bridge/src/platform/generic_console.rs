@@ -50,11 +50,12 @@ impl GenericConsole {
                 }
             }),
             video_encoder: Mutex::new(match video_codec {
-                0 => Box::new(VideoEncoderRetroCodec::new(width as u32, height as u32)),
-                1 => Box::new(VideoEncoderAV1::new(width as u32, height as u32)),
+                0 => Box::new(VideoEncoderRetroCodec::new(width as u32, height as u32, false)),
+                1 => Box::new(VideoEncoderRetroCodec::new(width as u32, height as u32, true)),
+                2 => Box::new(VideoEncoderAV1::new(width as u32, height as u32)),
                 _ => {
-                    warn!("Invalid video codec supplied (ID {:?}). Falling back to RetroCodec", video_codec);
-                    Box::new(VideoEncoderRetroCodec::new(width as u32, height as u32))
+                    warn!("Invalid video codec supplied (ID {:?}). Falling back to 2D RetroCodec", video_codec);
+                    Box::new(VideoEncoderRetroCodec::new(width as u32, height as u32, false))
                 }
             }),
 

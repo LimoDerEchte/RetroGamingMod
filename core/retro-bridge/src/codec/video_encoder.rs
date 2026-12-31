@@ -17,10 +17,11 @@ pub struct VideoEncoderRetroCodec {
     encoder: AsyncEncoder,
 }
 
-impl VideoEncoder for VideoEncoderRetroCodec {
-    fn new(width: u32, height: u32) -> Self {
-        let config = retro_codec::Config::new(width as usize, height as usize)
+impl VideoEncoderRetroCodec {
+    pub fn new(width: u32, height: u32, enable_3d: bool) -> Self {
+        let mut config = retro_codec::Config::new(width as usize, height as usize)
             .keyframe_interval(120);
+        config.enable_3d = enable_3d;
         Self {
             width: width as usize,
             encoder: AsyncEncoder::new(
@@ -28,6 +29,13 @@ impl VideoEncoder for VideoEncoderRetroCodec {
                 RUNTIME.handle()
             ),
         }
+    }
+}
+
+impl VideoEncoder for VideoEncoderRetroCodec {
+    fn new(width: u32, height: u32) -> Self
+    {
+        Self::new(width, height, false)
     }
 
     fn submit_frame(&mut self, data: Vec<u8>) {
