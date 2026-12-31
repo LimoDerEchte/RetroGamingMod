@@ -1,7 +1,7 @@
-use rav1e::{Config, Context, EncoderConfig};
-use rav1e::data::Rational;
+use std::num::NonZeroUsize;
 use retro_codec::{AsyncEncoder, Encoder};
 use retro_codec::layout::Bytes;
+use shiguredo_svt_av1::{ColorFormat, EncodeOptions, EncoderConfig, FrameData, RcMode};
 use tracing::warn;
 use yuv::{bgra_to_sharp_yuv420, BufferStoreMut, SharpYuvGammaTransfer, YuvPlanarImageMut, YuvRange, YuvStandardMatrix};
 use crate::util::global::RUNTIME;
@@ -52,50 +52,44 @@ impl VideoEncoder for VideoEncoderRetroCodec {
 pub struct VideoEncoderAV1 {
     width: usize,
     height: usize,
-    encoder: Context<u8>
+    encoder: shiguredo_svt_av1::Encoder
 }
 
 impl VideoEncoder for VideoEncoderAV1 {
     fn new(width: u32, height: u32) -> Self {
-        let mut config = EncoderConfig::with_speed_preset(10);
-        config.width = width as usize;
-        config.height = height as usize;
+        let mut config = EncoderConfig::new(width as usize, height as usize, ColorFormat::I420);
 
         // Realtime settings
-        config.low_latency = true;
-        config.error_resilient = true;
-        config.speed_settings.rdo_lookahead_frames = 1;
+        config.enc_mode = 12;
+        config.rtc = Some(true);
+        config.level_of_parallelism = Some(2);
 
         // FPS settings
-        config.time_base = Rational::new(1, 60);
-        config.min_key_frame_interval = 120;
-        config.max_key_frame_interval = 120;
+        config.fps_numerator = 60;
+        config.fps_denominator = 1;
+        config.intra_period_length = NonZeroUsize::new(119);
+        config.scene_change_detection = false;
 
         // Rate Control
-        config.quantizer = 100;
-        config.bitrate = 800_000;
-
-        config.tile_cols = 1;
-        config.tile_rows = 1;
+        config.rate_control_mode = RcMode::Cbr;
+        config.target_bit_rate = 3_000_000;
 
         Self {
-            width: config.width,
-            height: config.height,
-            encoder: Config::new().with_encoder_config(config).new_context()
+            width: width as usize,
+            height: height as usize,
+            encoder: shiguredo_svt_av1::Encoder::new(config)
                 .expect("Failed to initialize video encoder")
         }
     }
 
     fn submit_frame(&mut self, data: Vec<u8>) {
-        let y = BufferStoreMut::Owned(vec![0u8; self.width * self.height]);
-        let u = BufferStoreMut::Owned(vec![0u8; (self.width / 2) * (self.height / 2)]);
-        let v = BufferStoreMut::Owned(vec![0u8; (self.width / 2) * (self.height / 2)]);
+        let (chroma_width, chroma_height) = (self.width.div_ceil(2), self.height.div_ceil(2));
 
         let mut planar_image = YuvPlanarImageMut {
             width: self.width as u32, height: self.height as u32,
-            y_plane: y, y_stride: self.width as u32,
-            u_plane: u, u_stride: self.width as u32 / 2,
-            v_plane: v, v_stride: self.width as u32 / 2,
+            y_plane: BufferStoreMut::Owned(vec![0u8; self.width * self.height]), y_stride: self.width as u32,
+            u_plane: BufferStoreMut::Owned(vec![0u8; chroma_width * chroma_height]), u_stride: chroma_width as u32,
+            v_plane: BufferStoreMut::Owned(vec![0u8; chroma_width * chroma_height]), v_stride: chroma_width as u32,
         };
 
         if let Err(err) = bgra_to_sharp_yuv420(
@@ -106,20 +100,30 @@ impl VideoEncoder for VideoEncoderAV1 {
             return;
         };
 
-        let mut frame = self.encoder.new_frame();
-        frame.planes[0].copy_from_raw_u8(planar_image.y_plane.borrow(), planar_image.y_stride as usize, 1);
-        frame.planes[1].copy_from_raw_u8(planar_image.u_plane.borrow(), planar_image.u_stride as usize, 1);
-        frame.planes[2].copy_from_raw_u8(planar_image.v_plane.borrow(), planar_image.v_stride as usize, 1);
+        let frame = FrameData::I420 {
+            y: planar_image.y_plane.borrow(),
+            u: planar_image.u_plane.borrow(),
+            v: planar_image.v_plane.borrow(),
+        };
 
-        if let Err(err) = self.encoder.send_frame(frame) {
-            warn!("Failed to submit video frame to rav1e: {:?}", err);
+        if let Err(err) = self.encoder.encode(&frame, &EncodeOptions { force_keyframe: false }) {
+            warn!("Failed to submit video frame to SVT-AV1: {:?}", err);
         }
     }
 
     fn retrieve_packet(&mut self) -> Option<Vec<u8>> {
-        match self.encoder.receive_packet() {
-            Ok(pak) => Some(pak.data),
-            Err(_) => None
+        match self.encoder.next_frame() {
+            Ok(packet) => packet.map(|packet| packet.data().to_vec()),
+            Err(err) => {
+                warn!("Failed to retrieve video packet from SVT-AV1: {:?}", err);
+                None
+            }
         }
+    }
+}
+
+impl Drop for VideoEncoderAV1 {
+    fn drop(&mut self) {
+        let _ = self.encoder.finish();
     }
 }
