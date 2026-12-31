@@ -1,7 +1,7 @@
 @file:Suppress("PropertyName")
 
 plugins {
-    id("fabric-loom") version "1.14-SNAPSHOT"
+    id("net.fabricmc.fabric-loom") version "1.20-SNAPSHOT"
     id("maven-publish")
 }
 
@@ -35,7 +35,6 @@ repositories {
 }
 
 val minecraft_version: String by project
-val yarn_mappings: String by project
 val loader_version: String by project
 
 val fabric_version: String by project
@@ -50,12 +49,11 @@ fabricApi {
 
 dependencies {
     minecraft("com.mojang:minecraft:${minecraft_version}")
-    mappings(loom.officialMojangMappings())
-    modImplementation("net.fabricmc:fabric-loader:${loader_version}")
+    implementation("net.fabricmc:fabric-loader:${loader_version}")
 
-    modImplementation("net.fabricmc.fabric-api:fabric-api:${fabric_version}")
-    modImplementation("com.terraformersmc:modmenu:${modmenu_version}")
-    modApi("me.shedaniel.cloth:cloth-config-fabric:${cloth_config_version}") {
+    implementation("net.fabricmc.fabric-api:fabric-api:${fabric_version}")
+    implementation("com.terraformersmc:modmenu:${modmenu_version}")
+    api("me.shedaniel.cloth:cloth-config-fabric:${cloth_config_version}") {
         exclude("net.fabricmc.fabric-api")
     }
 }

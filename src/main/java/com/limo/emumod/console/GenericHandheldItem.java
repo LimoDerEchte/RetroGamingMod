@@ -16,6 +16,8 @@ import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import org.jspecify.annotations.NonNull;
+
 import java.util.*;
 
 import static com.limo.emumod.network.ServerEvents.mcs;
@@ -35,17 +37,12 @@ public class GenericHandheldItem extends Item {
     }
 
     @Override
-    public Optional<TooltipComponent> getTooltipImage(ItemStack stack) {
-        return super.getTooltipImage(stack);
-    }
-
-    @Override
     public boolean isFoil(ItemStack stack) {
         return stack.getComponents().has(GAME);
     }
 
     @Override
-    public InteractionResult use(Level world, Player user, InteractionHand hand) {
+    public @NonNull InteractionResult use(Level world, @NonNull Player user, @NonNull InteractionHand hand) {
         if(world.isClientSide())
             return super.use(world, user, hand);
         ItemStack stack = user.getItemInHand(hand);
@@ -72,24 +69,24 @@ public class GenericHandheldItem extends Item {
                 }
 
                 stack.remove(GAME);
-                user.displayClientMessage(Component.translatable("item.emumod.handheld.eject"), true);
+                user.sendOverlayMessage(Component.translatable("item.emumod.handheld.eject"));
             } else {
                 if(link != null) {
                     link = null;
-                    user.displayClientMessage(Component.translatable("item.emumod.handheld.cancel_link"), true);
+                    user.sendOverlayMessage(Component.translatable("item.emumod.handheld.cancel_link"));
                 } else {
                     link = user.getItemInHand(hand);
-                    user.displayClientMessage(Component.translatable("item.emumod.handheld.start_link"), true);
+                    user.sendOverlayMessage(Component.translatable("item.emumod.handheld.start_link"));
                 }
             }
         } else {
             if(!stack.hasNonDefault(GAME)) {
-                user.displayClientMessage(Component.translatable("item.emumod.handheld.no_game"), true);
+                user.sendOverlayMessage(Component.translatable("item.emumod.handheld.no_game"));
                 return InteractionResult.PASS;
             }
 
             if(!EmuMod.running.containsKey(console)) {
-                user.displayClientMessage(Component.translatable("item.emumod.handheld.not_running"), true);
+                user.sendOverlayMessage(Component.translatable("item.emumod.handheld.not_running"));
                 return InteractionResult.PASS;
             }
 

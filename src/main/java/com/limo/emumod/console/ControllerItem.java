@@ -16,6 +16,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import org.jspecify.annotations.NonNull;
+
 import java.util.OptionalInt;
 import java.util.UUID;
 
@@ -29,16 +31,14 @@ public class ControllerItem extends Item {
         this.maxPortNum = ports - 1;
     }
 
-    // TODO: Localization
-
     @Override
-    public InteractionResult use(Level world, Player user, InteractionHand hand) {
+    public @NonNull InteractionResult use(Level world, @NonNull Player user, @NonNull InteractionHand hand) {
         if(world.isClientSide())
             return InteractionResult.PASS;
 
         ItemStack stack = user.getItemInHand(hand);
         if(!stack.getComponents().has(PORT_NUM) || !stack.getComponents().has(CONSOLE_LINK_ID)) {
-            user.displayClientMessage(Component.translatable("item.emumod.controller.no_link"), true);
+            user.sendOverlayMessage(Component.translatable("item.emumod.controller.no_link"));
             return InteractionResult.PASS;
         }
 
@@ -47,14 +47,14 @@ public class ControllerItem extends Item {
             port++;
             if(port > maxPortNum)
                 port = 0;
-            user.displayClientMessage(Component.translatable("item.emumod.controller.switch", port + 1), true);
+            user.sendOverlayMessage(Component.translatable("item.emumod.controller.switch", port + 1));
             stack.set(PORT_NUM, port);
             return InteractionResult.SUCCESS_SERVER;
         }
 
         UUID console = stack.getComponents().get(CONSOLE_LINK_ID);
         if(!EmuMod.running.containsKey(console)) {
-            user.displayClientMessage(Component.translatable("item.emumod.controller.no_link"), true);
+            user.sendOverlayMessage(Component.translatable("item.emumod.controller.no_link"));
             return InteractionResult.SUCCESS_SERVER;
         }
 
@@ -64,7 +64,7 @@ public class ControllerItem extends Item {
     }
 
     @Override
-    public InteractionResult useOn(UseOnContext context) {
+    public @NonNull InteractionResult useOn(UseOnContext context) {
         if(context.getLevel().isClientSide())
             return InteractionResult.PASS;
         if(context.getPlayer() != null && context.getPlayer().isShiftKeyDown())
@@ -77,7 +77,8 @@ public class ControllerItem extends Item {
                     .set(CONSOLE_LINK_ID, con.consoleId.consoleId())
                     .set(PORT_NUM, 0).build());
 
-            context.getPlayer().displayClientMessage(Component.translatable("item.emumod.controller.linked"), true);
+            assert context.getPlayer() != null;
+            context.getPlayer().sendOverlayMessage(Component.translatable("item.emumod.controller.linked"));
             return InteractionResult.SUCCESS_SERVER;
         }
         return InteractionResult.SUCCESS_SERVER;

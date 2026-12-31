@@ -20,8 +20,9 @@ import java.util.Map;
 import java.util.UUID;
 
 public class EmuMod implements ModInitializer {
-    public static final Logger LOGGER = LogManager.getLogger(EmuMod.class);
+    @SuppressWarnings("unused")
     public static final Logger LOGGER_BRIDGE = LogManager.getLogger("EmuModNative");
+    public static final Logger LOGGER = LogManager.getLogger(EmuMod.class);
 
     public static final RandomSource RANDOM = RandomSource.create();
     public static final UUID UUID_ZERO = UUID.fromString("00000000-0000-0000-0000-0000000000");

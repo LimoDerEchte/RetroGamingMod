@@ -1,7 +1,6 @@
 package com.limo.emumod.monitor;
 
 import com.limo.emumod.registry.BlockId;
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.network.chat.Component;
@@ -14,8 +13,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -28,19 +27,12 @@ import java.util.Objects;
 import static com.limo.emumod.registry.EmuComponents.CONSOLE;
 
 public class MonitorBlock extends BaseEntityBlock {
-    private static final MapCodec<MonitorBlock> CODEC = Block.simpleCodec((_) -> new MonitorBlock());
 
     public MonitorBlock() {
         super(Properties.of()
-                .noOcclusion().sound(SoundType.GLASS).emissiveRendering((_, world, pos)
-                        -> world.getBlockEntity(pos) instanceof MonitorBlockEntity mon && mon.consoleId != null)
-                .pushReaction(PushReaction.DESTROY).setId(BlockId.Registry.MONITOR));
+                .noOcclusion().sound(BlockSoundSets.GLASS)
+                .pushReaction(PushReaction.POPPED).setId(BlockId.Registry.MONITOR)); // TODO: Add emission with proper conditions
         registerDefaultState(this.stateDefinition.any().setValue(BlockStateProperties.ROTATION_16, 0));
-    }
-
-    @Override
-    protected @NonNull MapCodec<? extends BaseEntityBlock> codec() {
-        return CODEC;
     }
 
     @Override
@@ -58,7 +50,7 @@ public class MonitorBlock extends BaseEntityBlock {
                     mon.consoleId = Objects.requireNonNull(comp.get(CONSOLE)).consoleId();
                     mon.setChanged();
                     world.sendBlockUpdated(pos, state, state, 0);
-                    player.displayClientMessage(Component.translatable("item.emumod.cable.link"), true);
+                    player.sendOverlayMessage(Component.translatable("item.emumod.cable.link"));
                     return InteractionResult.SUCCESS_SERVER;
                 }
             }

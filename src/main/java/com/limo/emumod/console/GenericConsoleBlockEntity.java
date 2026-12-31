@@ -3,11 +3,11 @@ package com.limo.emumod.console;
 import com.limo.emumod.components.ConsoleComponent;
 import com.limo.emumod.registry.EmuBlockEntities;
 import com.limo.emumod.registry.EmuComponents;
+import net.minecraft.core.HolderGetter;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponentGetter;
 import net.minecraft.core.component.DataComponentMap;
@@ -20,6 +20,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import org.jspecify.annotations.NonNull;
 
 public class GenericConsoleBlockEntity extends BlockEntity {
     public UUID fileId;
@@ -74,7 +75,7 @@ public class GenericConsoleBlockEntity extends BlockEntity {
     }
 
     @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+    public @NonNull CompoundTag getUpdateTag(HolderGetter.@NonNull Provider registries) {
         return saveWithoutMetadata(registries);
     }
 }

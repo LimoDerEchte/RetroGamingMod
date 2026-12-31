@@ -4,15 +4,18 @@ import com.limo.emumod.registry.EmuBlocks;
 import com.limo.emumod.registry.EmuItems;
 import net.fabricmc.fabric.api.datagen.v1.DataGeneratorEntrypoint;
 import net.fabricmc.fabric.api.datagen.v1.FabricDataGenerator;
-import net.fabricmc.fabric.api.datagen.v1.FabricDataOutput;
-import net.fabricmc.fabric.api.datagen.v1.provider.FabricBlockLootTableProvider;
+import net.fabricmc.fabric.api.datagen.v1.FabricPackOutput;
+import net.fabricmc.fabric.api.datagen.v1.provider.FabricBlockLootSubProvider;
 import net.fabricmc.fabric.api.datagen.v1.provider.FabricRecipeProvider;
+import net.minecraft.advancements.Advancement;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.data.recipes.RecipeCategory;
-import net.minecraft.data.recipes.RecipeOutput;
 import net.minecraft.data.recipes.RecipeProvider;
+import net.minecraft.data.worldgen.BootstrapContext;
 import net.minecraft.world.item.Items;
-import org.jetbrains.annotations.NotNull;
+import net.minecraft.world.item.crafting.CookingBookCategory;
+import net.minecraft.world.item.crafting.Recipe;
+import org.jspecify.annotations.NonNull;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -26,10 +29,10 @@ public class EmuModDataGenerator implements DataGeneratorEntrypoint {
         pack.addProvider(EmuModRecipeProvider::new);
     }
 
-    private static class EmuModBlockLootTableProvider extends FabricBlockLootTableProvider {
+    private static class EmuModBlockLootTableProvider extends FabricBlockLootSubProvider {
 
-        protected EmuModBlockLootTableProvider(FabricDataOutput dataOutput, CompletableFuture<HolderLookup.Provider> registryLookup) {
-            super(dataOutput, registryLookup);
+        protected EmuModBlockLootTableProvider(FabricPackOutput packOutput, CompletableFuture<HolderLookup.Provider> registriesFuture) {
+            super(packOutput, registriesFuture);
         }
 
         @Override
@@ -42,13 +45,13 @@ public class EmuModDataGenerator implements DataGeneratorEntrypoint {
 
     private static class EmuModRecipeProvider extends FabricRecipeProvider {
 
-        public EmuModRecipeProvider(FabricDataOutput output, CompletableFuture<HolderLookup.Provider> registriesFuture) {
+        public EmuModRecipeProvider(FabricPackOutput output, CompletableFuture<HolderLookup.Provider> registriesFuture) {
             super(output, registriesFuture);
         }
 
         @Override
-        protected @NotNull RecipeProvider createRecipeProvider(HolderLookup.@NotNull Provider wrapperLookup, @NotNull RecipeOutput recipeExporter) {
-            return new RecipeProvider(wrapperLookup, recipeExporter) {
+        protected @NonNull RecipeProvider createRecipeProvider(HolderLookup.@NonNull Provider registries, @NonNull BootstrapContext<Recipe<?>> recipes, @NonNull BootstrapContext<Advancement> advancements) {
+            return new RecipeProvider(recipes, advancements) {
                 @Override
                 public void buildRecipes() {
                     shaped(RecipeCategory.REDSTONE, EmuItems.CARTRIDGE, 3)
@@ -59,13 +62,13 @@ public class EmuModDataGenerator implements DataGeneratorEntrypoint {
                             .define('C', Items.COPPER_INGOT)
                             .define('P', Items.PAPER)
                             .unlockedBy(getHasName(Items.IRON_INGOT), has(Items.IRON_INGOT))
-                            .save(recipeExporter);
+                            .save(output);
 
                     shapeless(RecipeCategory.REDSTONE, EmuItems.CABLE, 3)
                             .requires(Items.COPPER_INGOT, 3)
                             .requires(Items.REDSTONE, 2)
                             .unlockedBy(getHasName(Items.COPPER_INGOT), has(Items.COPPER_INGOT))
-                            .save(recipeExporter);
+                            .save(output);
 
                     shaped(RecipeCategory.REDSTONE, EmuItems.NES_CONTROLLER)
                             .pattern("BBB")
@@ -76,7 +79,7 @@ public class EmuModDataGenerator implements DataGeneratorEntrypoint {
                             .define('C', Items.COPPER_INGOT)
                             .define('R', Items.REDSTONE)
                             .unlockedBy(getHasName(Items.IRON_INGOT), has(Items.IRON_INGOT))
-                            .save(recipeExporter);
+                            .save(output);
 
                     shaped(RecipeCategory.REDSTONE, EmuItems.MONITOR)
                             .pattern("IGI")
@@ -85,7 +88,7 @@ public class EmuModDataGenerator implements DataGeneratorEntrypoint {
                             .define('I', Items.IRON_INGOT)
                             .define('G', Items.GLASS_PANE)
                             .unlockedBy(getHasName(Items.IRON_INGOT), has(Items.IRON_INGOT))
-                            .save(recipeExporter);
+                            .save(output);
 
                     shaped(RecipeCategory.REDSTONE, EmuItems.LARGE_TV)
                             .pattern("IGI")
@@ -95,7 +98,7 @@ public class EmuModDataGenerator implements DataGeneratorEntrypoint {
                             .define('G', Items.GLASS_PANE)
                             .define('M', EmuItems.MONITOR)
                             .unlockedBy(getHasName(EmuItems.MONITOR), has(EmuItems.MONITOR))
-                            .save(recipeExporter);
+                            .save(output);
 
                     shaped(RecipeCategory.REDSTONE, EmuItems.GAMEBOY)
                             .pattern("ICI")
@@ -106,15 +109,15 @@ public class EmuModDataGenerator implements DataGeneratorEntrypoint {
                             .define('B', Items.STONE_BUTTON)
                             .define('P', Items.GLASS_PANE)
                             .unlockedBy(getHasName(Items.IRON_INGOT), has(Items.IRON_INGOT))
-                            .save(recipeExporter);
+                            .save(output);
 
                     shapeless(RecipeCategory.REDSTONE, EmuItems.GAMEBOY_COLOR)
                             .requires(EmuItems.GAMEBOY)
-                            .requires(Items.RED_DYE)
-                            .requires(Items.GREEN_DYE)
-                            .requires(Items.BLUE_DYE)
+                            .requires(Items.DYE.red())
+                            .requires(Items.DYE.green())
+                            .requires(Items.DYE.blue())
                             .unlockedBy(getHasName(EmuItems.GAMEBOY), has(EmuItems.GAMEBOY))
-                            .save(recipeExporter);
+                            .save(output);
 
                     shaped(RecipeCategory.REDSTONE, EmuItems.GAMEBOY_ADVANCE)
                             .pattern("RCR")
@@ -125,7 +128,7 @@ public class EmuModDataGenerator implements DataGeneratorEntrypoint {
                             .define('R', Items.REDSTONE)
                             .define('G', EmuItems.GAMEBOY_COLOR)
                             .unlockedBy(getHasName(EmuItems.GAMEBOY_COLOR), has(EmuItems.GAMEBOY_COLOR))
-                            .save(recipeExporter);
+                            .save(output);
 
                     shaped(RecipeCategory.REDSTONE, EmuItems.GAME_GEAR)
                             .pattern("III")
@@ -136,7 +139,7 @@ public class EmuModDataGenerator implements DataGeneratorEntrypoint {
                             .define('R', Items.REDSTONE)
                             .define('P', Items.PAPER)
                             .unlockedBy(getHasName(Items.IRON_INGOT), has(Items.IRON_INGOT))
-                            .save(recipeExporter);
+                            .save(output);
 
                     shaped(RecipeCategory.REDSTONE, EmuItems.NES)
                             .pattern("RIR")
@@ -146,11 +149,12 @@ public class EmuModDataGenerator implements DataGeneratorEntrypoint {
                             .define('C', Items.COPPER_INGOT)
                             .define('R', Items.REDSTONE)
                             .unlockedBy(getHasName(Items.COPPER_INGOT), has(Items.COPPER_INGOT))
-                            .save(recipeExporter);
+                            .save(output);
 
                     oreSmelting(
                             List.of(EmuItems.BROKEN_CARTRIDGE),
                             RecipeCategory.REDSTONE,
+                            CookingBookCategory.MISC,
                             EmuItems.CARTRIDGE,
                             0.1f,
                             300,
@@ -161,7 +165,7 @@ public class EmuModDataGenerator implements DataGeneratorEntrypoint {
         }
 
         @Override
-        public String getName() {
+        public @NonNull String getName() {
             return "EmuModRecipeProvider";
         }
     }

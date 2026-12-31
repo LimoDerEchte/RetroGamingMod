@@ -3,11 +3,11 @@ package com.limo.emumod.monitor;
 import com.limo.emumod.EmuMod;
 import com.limo.emumod.registry.EmuBlockEntities;
 import com.limo.emumod.registry.EmuComponents;
+import net.minecraft.core.HolderGetter;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponentGetter;
 import net.minecraft.core.component.DataComponentMap;
@@ -63,7 +63,7 @@ public class MonitorBlockEntity extends BlockEntity {
     }
 
     @Override
-    public @NonNull CompoundTag getUpdateTag(HolderLookup.@NonNull Provider registries) {
+    public @NonNull CompoundTag getUpdateTag(HolderGetter.@NonNull Provider registries) {
         return saveWithoutMetadata(registries);
     }
 }

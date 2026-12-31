@@ -13,8 +13,8 @@ import com.limo.emumod.util.AudioCodec;
 import com.limo.emumod.util.VideoCodec;
 import com.limo.emumod.util.FileUtil;
 import com.limo.emumod.util.RequirementManager;
-import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
-import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
+import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
+import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.Registry;
@@ -74,7 +74,7 @@ public class EmuItems {
             .setId(ItemId.Registry.LARGE_TV)), ItemId.Registry.LARGE_TV);
     public static final Item CABLE = register(new CableItem(), ItemId.Registry.CABLE);
 
-    public static final CreativeModeTab MAIN_GROUP = register(FabricItemGroup.builder()
+    public static final CreativeModeTab MAIN_GROUP = register(FabricCreativeModeTab.builder()
             .title(Component.translatable("itemGroup.emumod.main"))
             .icon(GAMEBOY_ADVANCE::getDefaultInstance)
             .build(), ItemId.Registry.MAIN_GROUP);
@@ -94,7 +94,7 @@ public class EmuItems {
         ((LinkedCartridgeItem)GAMEBOY_ADVANCE_CARTRIDGE).linkItem = GAMEBOY_ADVANCE;
         ((LinkedCartridgeItem)GAME_GEAR_CARTRIDGE).linkItem = GAME_GEAR;
         // Item Group
-        ItemGroupEvents.modifyEntriesEvent(ItemId.Registry.MAIN_GROUP).register(group -> {
+        CreativeModeTabEvents.modifyOutputEvent(ItemId.Registry.MAIN_GROUP).register(group -> {
             group.accept(CARTRIDGE);
             group.accept(BROKEN_CARTRIDGE);
 
@@ -128,7 +128,7 @@ public class EmuItems {
                                                      UUID consoleId, String fileType, int width, int height,
                                                      VideoCodec videoCodec, AudioCodec audioCodec, int sampleRate) {
         if(!FileUtil.getRequiredFile(bios).exists()) {
-            user.displayClientMessage(Component.translatable("item.emumod.handheld.bios", bios), true);
+            user.sendOverlayMessage(Component.translatable("item.emumod.handheld.bios", bios));
             return false;
         }
         return runGenericConsole(core, file, consoleId, fileType, width, height, videoCodec, audioCodec, sampleRate);

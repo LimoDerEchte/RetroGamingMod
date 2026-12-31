@@ -3,7 +3,7 @@ package com.limo.emumod.registry;
 import com.limo.emumod.components.ConsoleComponent;
 import com.limo.emumod.components.GameComponent;
 import com.mojang.serialization.Codec;
-import net.fabricmc.fabric.api.item.v1.ComponentTooltipAppenderRegistry;
+import net.fabricmc.fabric.api.item.v1.ItemComponentTooltipProviderRegistry;
 import net.minecraft.core.Registry;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponentType;
@@ -32,7 +32,7 @@ public class EmuComponents {
     }
 
     public static void init() {
-        ComponentTooltipAppenderRegistry.addFirst(GAME);
-        ComponentTooltipAppenderRegistry.addFirst(CONSOLE);
+        ItemComponentTooltipProviderRegistry.addFirst(GAME);
+        ItemComponentTooltipProviderRegistry.addFirst(CONSOLE);
     }
 }

@@ -60,7 +60,7 @@ public class ServerHandler {
                     fileExtension = "nes";
                 }
                 default -> {
-                    ctx.player().displayClientMessage(Component.literal("Invalid request"), true);
+                    ctx.player().sendOverlayMessage(Component.literal("Invalid request"));
                     return;
                 }
             }
@@ -73,18 +73,18 @@ public class ServerHandler {
                     fos.write(payload.data());
                     fos.flush();
                 } catch (IOException e) {
-                    ctx.player().displayClientMessage(Component.translatable("gui.emumod.cartridge.file_write_error"), true);
+                    ctx.player().sendOverlayMessage(Component.translatable("gui.emumod.cartridge.file_write_error"));
                     return;
                 }
                 if(!(ctx.player().getMainHandItem().getItem() instanceof CartridgeItem)) {
-                    ctx.player().displayClientMessage(Component.translatable("gui.emumod.cartridge.item_unavailable"), true);
+                    ctx.player().sendOverlayMessage(Component.translatable("gui.emumod.cartridge.item_unavailable"));
                     return;
                 }
                 ctx.player().getMainHandItem().shrink(1);
                 ItemStack stack = new ItemStack(item);
                 stack.applyComponents(DataComponentMap.builder().set(GAME, new GameComponent(fileUuid, game)).build());
                 ctx.player().getInventory().add(stack);
-                ctx.player().displayClientMessage(Component.translatable("gui.emumod.cartridge.success"), true);
+                ctx.player().sendOverlayMessage(Component.translatable("gui.emumod.cartridge.success"));
             });
         });
     }

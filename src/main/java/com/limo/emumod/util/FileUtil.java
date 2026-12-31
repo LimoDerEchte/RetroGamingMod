@@ -34,7 +34,7 @@ public class FileUtil {
     }
 
     public static String getSavePath() {
-        String savePath = FabricLoader.getInstance().getGameDir().resolve(LevelResource.ROOT.getId()).toString();
+        String savePath = FabricLoader.getInstance().getGameDir().resolve(LevelResource.ROOT.id()).toString();
         if (savePath.lastIndexOf('.') == savePath.length() - 1) {
             savePath = savePath.substring(0, savePath.length() - 1);
         }

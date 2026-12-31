@@ -14,6 +14,7 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import org.jspecify.annotations.NonNull;
 
 import static com.limo.emumod.registry.EmuComponents.CONSOLE_LINK_ID;
 
@@ -24,7 +25,7 @@ public class CableItem extends Item {
     }
 
     @Override
-    public InteractionResult useOn(UseOnContext context) {
+    public @NonNull InteractionResult useOn(UseOnContext context) {
         Player user = context.getPlayer();
         Level world = context.getLevel();
         if(world.isClientSide())
@@ -38,20 +39,20 @@ public class CableItem extends Item {
         // Link Game to Monitor
         if(entity instanceof MonitorBlockEntity mon) {
             if(!stack.hasNonDefault(CONSOLE_LINK_ID)) {
-                player.displayClientMessage(Component.translatable("item.emumod.cable.no_link"), true);
+                player.sendOverlayMessage(Component.translatable("item.emumod.cable.no_link"));
                 return InteractionResult.SUCCESS;
             }
             mon.consoleId = stack.get(CONSOLE_LINK_ID);
             mon.setChanged();
             world.sendBlockUpdated(pos, state, state, 0);
             stack.remove(CONSOLE_LINK_ID);
-            player.displayClientMessage(Component.translatable("item.emumod.cable.link"), true);
+            player.sendOverlayMessage(Component.translatable("item.emumod.cable.link"));
             return InteractionResult.SUCCESS;
         }
         // Read Game from Console
         if(entity instanceof GenericConsoleBlockEntity con) {
             stack.applyComponents(DataComponentMap.builder().set(CONSOLE_LINK_ID, con.consoleId.consoleId()).build());
-            player.displayClientMessage(Component.translatable("item.emumod.cable.read"), true);
+            player.sendOverlayMessage(Component.translatable("item.emumod.cable.read"));
         }
         return InteractionResult.SUCCESS;
     }

@@ -87,10 +87,10 @@ public class S2C {
     }
 
     public static void init() {
-        PayloadTypeRegistry.playS2C().register(OpenScreenPayload.ID, OpenScreenPayload.CODEC);
-        PayloadTypeRegistry.playS2C().register(OpenGameScreenPayload.ID, OpenGameScreenPayload.CODEC);
-        PayloadTypeRegistry.playS2C().register(CloseScreenPayload.ID, CloseScreenPayload.CODEC);
-        PayloadTypeRegistry.playS2C().register(EmuModTokenPayload.ID, EmuModTokenPayload.CODEC);
-        PayloadTypeRegistry.playS2C().register(UpdateEmulatorPayload.ID, UpdateEmulatorPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(OpenScreenPayload.ID, OpenScreenPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(OpenGameScreenPayload.ID, OpenGameScreenPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(CloseScreenPayload.ID, CloseScreenPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(EmuModTokenPayload.ID, EmuModTokenPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(UpdateEmulatorPayload.ID, UpdateEmulatorPayload.CODEC);
     }
 }

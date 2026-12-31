@@ -63,8 +63,7 @@ public class LinkedCartridgeItem extends Item {
             if(!file.exists()) {
                 stack.setCount(0);
                 user.getInventory().add(new ItemStack(EmuItems.BROKEN_CARTRIDGE));
-                user.displayClientMessage(Component.translatable("item.emumod.handheld.file_deleted")
-                        .withStyle(ChatFormatting.RED), true);
+                user.sendOverlayMessage(Component.translatable("item.emumod.handheld.file_deleted").withStyle(ChatFormatting.RED));
             } else {
                 clearLinkItem.run();
                 ConsoleComponent console = link.getComponents().get(CONSOLE);
@@ -73,7 +72,7 @@ public class LinkedCartridgeItem extends Item {
                 if(start.apply(user, game.fileId(), console.consoleId())) {
                     link.applyComponents(DataComponentMap.builder().set(GAME, game).build());
                     stack.setCount(0);
-                    user.displayClientMessage(Component.translatable("item.emumod.handheld.insert"), true);
+                    user.sendOverlayMessage(Component.translatable("item.emumod.handheld.insert"));
                 }
             }
         }

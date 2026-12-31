@@ -25,6 +25,6 @@ public class C2S {
     }
 
     public static void init() {
-        PayloadTypeRegistry.playC2S().register(CreateCartridgePayload.ID, CreateCartridgePayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(CreateCartridgePayload.ID, CreateCartridgePayload.CODEC);
     }
 }

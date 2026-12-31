@@ -23,14 +23,15 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.BlockHitResult;
 import org.apache.commons.lang3.function.TriFunction;
+import org.jspecify.annotations.NonNull;
 
 import java.io.File;
 import java.util.List;
@@ -41,23 +42,21 @@ import static com.limo.emumod.network.ServerEvents.mcs;
 import static com.limo.emumod.registry.EmuComponents.GAME;
 
 public class GenericConsoleBlock extends BaseEntityBlock {
-    private final MapCodec<GenericConsoleBlock> CODEC;
     private final Item cartridgeItem;
     private final String fileType;
     private final TriFunction<Player, UUID, UUID, Boolean> start;
 
     public GenericConsoleBlock(ResourceKey<Block> registryKey, Item cartridgeItem, String fileType, TriFunction<Player, UUID, UUID, Boolean> start) {
-        super(Properties.of().noOcclusion().sound(SoundType.METAL)
-                .pushReaction(PushReaction.DESTROY).setId(registryKey));
+        super(Properties.of().noOcclusion().sound(BlockSoundSets.METAL)
+                .pushReaction(PushReaction.POPPED).setId(registryKey));
         this.cartridgeItem = cartridgeItem;
         this.fileType = fileType;
         this.start = start;
         registerDefaultState(this.stateDefinition.any().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH));
-        CODEC = Block.simpleCodec((s) -> new GenericConsoleBlock(registryKey, cartridgeItem, fileType, start));
     }
 
     @Override
-    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level world, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+    protected @NonNull InteractionResult useItemOn(@NonNull ItemStack stack, @NonNull BlockState state, Level world, @NonNull BlockPos pos, @NonNull Player player, @NonNull InteractionHand hand, @NonNull BlockHitResult hit) {
         if(world.isClientSide() || !(world.getBlockEntity(pos) instanceof GenericConsoleBlockEntity con) || !hand.equals(InteractionHand.MAIN_HAND))
             return InteractionResult.TRY_WITH_EMPTY_HAND;
 
@@ -76,7 +75,7 @@ public class GenericConsoleBlock extends BaseEntityBlock {
             con.fileId = null;
             con.setChanged();
 
-            player.displayClientMessage(Component.translatable("item.emumod.handheld.eject"), true);
+            player.sendOverlayMessage(Component.translatable("item.emumod.handheld.eject"));
         }
 
         DataComponentMap components = stack.getComponents();
@@ -88,22 +87,17 @@ public class GenericConsoleBlock extends BaseEntityBlock {
         if(!file.exists()) {
             stack.setCount(0);
             player.getInventory().add(new ItemStack(EmuItems.BROKEN_CARTRIDGE));
-            player.displayClientMessage(Component.translatable("item.emumod.handheld.file_deleted").withStyle(ChatFormatting.RED), true);
+            player.sendOverlayMessage(Component.translatable("item.emumod.handheld.file_deleted").withStyle(ChatFormatting.RED));
         } else {
             if(start.apply(player, id, con.consoleId.consoleId())) {
                 con.fileId = id;
                 con.cartridge = ItemContainerContents.fromItems(List.of(stack.copy()));
                 con.setChanged();
                 stack.setCount(0);
-                player.displayClientMessage(Component.translatable("item.emumod.handheld.insert"), true);
+                player.sendOverlayMessage(Component.translatable("item.emumod.handheld.insert"));
             }
         }
         return InteractionResult.SUCCESS;
-    }
-
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return CODEC;
     }
 
     @Override
@@ -117,7 +111,7 @@ public class GenericConsoleBlock extends BaseEntityBlock {
     }
 
     @Override
-    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+    public BlockEntity newBlockEntity(@NonNull BlockPos pos, @NonNull BlockState state) {
         return new GenericConsoleBlockEntity(pos, state);
     }
 }
