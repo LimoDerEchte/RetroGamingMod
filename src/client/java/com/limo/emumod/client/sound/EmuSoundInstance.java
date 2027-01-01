@@ -7,19 +7,18 @@ import net.minecraft.client.sounds.AudioStream;
 import net.minecraft.client.sounds.SoundBufferLibrary;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundSource;
+import org.jspecify.annotations.NonNull;
 
 import java.util.concurrent.CompletableFuture;
 
 public class EmuSoundInstance extends AbstractSoundInstance implements TickableSoundInstance {
     private static final Identifier SOUND = Identifier.fromNamespaceAndPath("emumod", "console");
 
-    private final int id;
-    private final int sampleRate;
+    private final EmuAudioStream stream;
 
-    public EmuSoundInstance(int id, int sampleRate, SpeakerLocator.Spot spot) {
+    public EmuSoundInstance(EmuAudioStream stream, SpeakerLocator.Spot spot) {
         super(SOUND, SoundSource.RECORDS, SoundInstance.createUnseededRandom());
-        this.id = id;
-        this.sampleRate = sampleRate;
+        this.stream = stream;
         moveTo(spot);
     }
 
@@ -31,8 +30,8 @@ public class EmuSoundInstance extends AbstractSoundInstance implements TickableS
     }
 
     @Override
-    public CompletableFuture<AudioStream> getAudioStream(SoundBufferLibrary library, Identifier id, boolean repeatInstantly) {
-        return CompletableFuture.completedFuture(new EmuAudioStream(this.id, sampleRate));
+    public @NonNull CompletableFuture<AudioStream> getAudioStream(SoundBufferLibrary library, Identifier id, boolean repeatInstantly) {
+        return CompletableFuture.completedFuture(stream);
     }
 
     @Override

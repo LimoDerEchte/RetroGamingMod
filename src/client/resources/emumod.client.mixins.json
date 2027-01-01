@@ -4,6 +4,7 @@
    "package": "com.limo.emumod.client.mixin",
    "compatibilityLevel": "JAVA_25",
    "client": [
+      "ChannelAccessor",
       "SoundEngineAccessor",
       "SoundManagerAccessor"
    ],

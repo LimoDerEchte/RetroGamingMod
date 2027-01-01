@@ -21,8 +21,8 @@ import java.util.*;
 public class SpeakerLocator {
     private static final Set<BlockEntity> blocks = Collections.newSetFromMap(new IdentityHashMap<>());
 
-    public record Spot(Vec3 pos, boolean relative) {
-        private static final Spot SELF = new Spot(Vec3.ZERO, true);
+    public record Spot(Object key, Vec3 pos, boolean relative) {
+        private static final Spot SELF = new Spot("self", Vec3.ZERO, true);
     }
 
     public static void init() {
@@ -33,57 +33,47 @@ public class SpeakerLocator {
         ClientBlockEntityEvents.BLOCK_ENTITY_UNLOAD.register((entity, _) -> blocks.remove(entity));
     }
 
-    public static Map<UUID, Spot> locate(ClientLevel level, LocalPlayer player, Vec3 listener) {
-        Map<UUID, Spot> monitors = new HashMap<>();
-        Map<UUID, Spot> consoles = new HashMap<>();
-        Map<UUID, Spot> items = new HashMap<>();
+    public static Map<UUID, Set<Spot>> locate(ClientLevel level, LocalPlayer player) {
+        Map<UUID, Set<Spot>> spots = new HashMap<>();
+        Map<UUID, Set<Spot>> consoles = new HashMap<>();
 
         blocks.removeIf(entity -> entity.isRemoved() || entity.getLevel() != level);
         for(BlockEntity entity : blocks) {
-            Vec3 pos = Vec3.atCenterOf(entity.getBlockPos());
+            Spot spot = new Spot(entity.getBlockPos(), Vec3.atCenterOf(entity.getBlockPos()), false);
             if(entity instanceof MonitorBlockEntity monitor && monitor.consoleId != null)
-                putClosest(monitors, monitor.consoleId, pos, listener);
+                put(spots, monitor.consoleId, spot);
             else if(entity instanceof GenericConsoleBlockEntity console && console.consoleId != null)
-                putClosest(consoles, console.consoleId.consoleId(), pos, listener);
+                put(consoles, console.consoleId.consoleId(), spot);
         }
+        consoles.forEach(spots::putIfAbsent);
 
         for(Entity entity : level.entitiesForRendering()) {
             switch (entity) {
                 case LivingEntity living when living != player -> {
-                    putItem(items, living.getMainHandItem(), living.getEyePosition(), listener);
-                    putItem(items, living.getOffhandItem(), living.getEyePosition(), listener);
+                    Spot spot = new Spot(living.getId(), living.getEyePosition(), false);
+                    putItem(spots, living.getMainHandItem(), spot);
+                    putItem(spots, living.getOffhandItem(), spot);
                 }
-                case ItemEntity item -> putItem(items, item.getItem(), item.position(), listener);
-                case ItemFrame frame -> putItem(items, frame.getItem(), frame.position(), listener);
+                case ItemEntity item -> putItem(spots, item.getItem(), new Spot(item.getId(), item.position(), false));
+                case ItemFrame frame -> putItem(spots, frame.getItem(), new Spot(frame.getId(), frame.position(), false));
                 default -> { }
             }
         }
 
         Inventory inventory = player.getInventory();
         for(int slot = 0; slot < inventory.getContainerSize(); slot++)
-            putSelf(items, inventory.getItem(slot));
-        putSelf(items, player.containerMenu.getCarried());
-
-        items.putAll(consoles);
-        items.putAll(monitors);
-        return items;
+            putItem(spots, inventory.getItem(slot), Spot.SELF);
+        putItem(spots, player.containerMenu.getCarried(), Spot.SELF);
+        return spots;
     }
 
-    private static void putSelf(Map<UUID, Spot> spots, ItemStack stack) {
+    private static void putItem(Map<UUID, Set<Spot>> spots, ItemStack stack, Spot spot) {
         ConsoleComponent console = stack.get(EmuComponents.CONSOLE);
         if(console != null)
-            spots.put(console.consoleId(), Spot.SELF);
+            put(spots, console.consoleId(), spot);
     }
 
-    private static void putItem(Map<UUID, Spot> spots, ItemStack stack, Vec3 pos, Vec3 listener) {
-        ConsoleComponent console = stack.get(EmuComponents.CONSOLE);
-        if(console != null)
-            putClosest(spots, console.consoleId(), pos, listener);
-    }
-
-    private static void putClosest(Map<UUID, Spot> spots, UUID console, Vec3 pos, Vec3 listener) {
-        Spot current = spots.get(console);
-        if(current == null || pos.distanceToSqr(listener) < current.pos().distanceToSqr(listener))
-            spots.put(console, new Spot(pos, false));
+    private static void put(Map<UUID, Set<Spot>> spots, UUID console, Spot spot) {
+        spots.computeIfAbsent(console, _ -> new HashSet<>()).add(spot);
     }
 }
