@@ -8,7 +8,11 @@ import com.limo.emumod.client.util.ClientFilePath;
 import com.limo.emumod.registry.EmuBlockEntities;
 import net.fabricmc.api.ClientModInitializer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
+import net.minecraft.core.WritableRegistry;
+import net.minecraft.core.registries.Registries;
 
 import static com.limo.emumod.EmuMod.REQUIREMENTS_MET;
 
@@ -25,6 +29,6 @@ public class EmuModClient implements ClientModInitializer {
             return;
         ClientHandler.init();
         SpeakerManager.init();
-        BlockEntityRenderers.register(EmuBlockEntities.MONITOR, MonitorBlockEntityRenderer::new);
+        BlockEntityRenderers.register((WritableRegistry<BlockEntityRendererProvider<?, ?>>) BuiltInClientRegistries.BLOCK_ENTITY_RENDERER, EmuBlockEntities.MONITOR, MonitorBlockEntityRenderer::new);
     }
 }

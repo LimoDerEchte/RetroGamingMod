@@ -44,7 +44,7 @@ public class SpeakerManager {
         if(speakers.isEmpty() || mc.isPaused() || mc.level == null || mc.player == null)
             return;
 
-        Vec3 listener = mc.gameRenderer.getMainCamera().position();
+        Vec3 listener = mc.gameRenderer.mainCamera().position();
         Map<UUID, SpeakerLocator.Spot> spots = SpeakerLocator.locate(mc.level, mc.player, listener);
         speakers.forEach((console, speaker) -> speaker.tick(spots.get(console), listener));
     }

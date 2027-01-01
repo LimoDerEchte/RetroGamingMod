@@ -40,7 +40,7 @@ public class SpeakerLocator {
 
         blocks.removeIf(entity -> entity.isRemoved() || entity.getLevel() != level);
         for(BlockEntity entity : blocks) {
-            Vec3 pos = entity.getBlockPos().getCenter();
+            Vec3 pos = Vec3.atCenterOf(entity.getBlockPos());
             if(entity instanceof MonitorBlockEntity monitor && monitor.consoleId != null)
                 putClosest(monitors, monitor.consoleId, pos, listener);
             else if(entity instanceof GenericConsoleBlockEntity console && console.consoleId != null)

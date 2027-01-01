@@ -6,50 +6,59 @@ import com.limo.emumod.registry.EmuBlocks;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
 import org.joml.Matrix4f;
 
 import java.util.UUID;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.block.BlockModelRenderState;
+import net.minecraft.client.renderer.block.BlockModelResolver;
+import net.minecraft.client.renderer.block.model.BlockDisplayContext;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.state.CameraRenderState;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector2i;
 import org.jspecify.annotations.NonNull;
 
 import static com.limo.emumod.client.EmuModClient.mc;
 
 public class MonitorBlockEntityRenderer implements BlockEntityRenderer<MonitorBlockEntity, BlockEntityRenderState> {
 
-    public MonitorBlockEntityRenderer(BlockEntityRendererProvider.Context ctx) {}
+    private static final BlockDisplayContext DISPLAY_CONTEXT = BlockDisplayContext.create();
+    private final BlockModelResolver blockModelResolver;
 
-    @Override
-    public BlockEntityRenderState createRenderState() {
+    public MonitorBlockEntityRenderer(BlockEntityRendererProvider.Context ctx) {
+        blockModelResolver = ctx.blockModelResolver();
+    }
+
+    public @NonNull BlockEntityRenderState createRenderState() {
         return new BlockEntityRenderState();
     }
 
     @Override
-    public void submit(BlockEntityRenderState state, @NonNull PoseStack matrices, @NonNull SubmitNodeCollector queue, @NonNull CameraRenderState cameraState) {
+    public void submit(BlockEntityRenderState state, @NonNull PoseStack poseStack, @NonNull SubmitNodeCollector submitNodeCollector, @NonNull CameraRenderState camera) {
         assert mc.level != null;
         if(!(mc.level.getBlockEntity(state.blockPos) instanceof MonitorBlockEntity entity))
             return;
 
         // Base Model
-        float rotation = state.blockState.getValue(BlockStateProperties.ROTATION_16) * 22.5f;
+        float rotation = entity.getBlockState().getValue(BlockStateProperties.ROTATION_16) * 22.5f;
         if(rotation != 0) {
-            matrices.pushPose();
-            matrices.translate(.5D, .5D, .5D);
-            matrices.mulPose(Axis.YP.rotationDegrees(rotation));
-            matrices.translate(-.5D, -.5D, -.5D);
+            poseStack.pushPose();
+            poseStack.translate(.5D, .5D, .5D);
+            poseStack.mulPose(Axis.YP.rotationDegrees(rotation).get(new Matrix4f()));
+            poseStack.translate(-.5D, -.5D, -.5D);
 
-            queue.submitBlock(matrices, state.blockState.getBlock().defaultBlockState(),
-                    state.lightCoords, OverlayTexture.NO_OVERLAY, 0x00000000);
-            matrices.popPose();
+            BlockModelRenderState model = new BlockModelRenderState();
+            blockModelResolver.update(model, entity.getBlockState().getBlock().defaultBlockState(), DISPLAY_CONTEXT);
+            model.submit(poseStack, submitNodeCollector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0x00000000);
+            poseStack.popPose();
         }
 
         // Content Loading
@@ -57,39 +66,39 @@ public class MonitorBlockEntityRenderer implements BlockEntityRenderer<MonitorBl
         if(file == null)
             return;
 
-        @SuppressWarnings("resource")
-        DynamicTexture tex = ScreenManager.retrieveDisplay(file);
+        ExternalTextureProvider tex = ScreenManager.retrieveDisplay(file);
         if(tex == null)
             return;
         Identifier texId = ScreenManager.texFromUUID(file);
 
         // Content Render
         assert texId != null;
-        queue.submitCustomGeometry(matrices, RenderTypes.entityTranslucent(texId), (_, vertexConsumer) -> {
-            matrices.pushPose();
-            Vec3 pos = entity.getBlockPos().getCenter().subtract(cameraState.pos);
-            matrices.translate(pos);
+        submitNodeCollector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(texId), (_, vertexConsumer) -> {
+            poseStack.pushPose();
+            Vec3 pos = Vec3.atCenterOf(entity.getBlockPos()).subtract(camera.pos);
+            poseStack.translate(pos);
 
-            matrices.mulPose(Axis.YP.rotationDegrees(rotation));
+            poseStack.mulPose(Axis.YP.rotationDegrees(rotation).get(new Matrix4f()));
 
-            matrices.translate(-.5D, -.5D, -.5D);
-            if(state.blockState.getBlock() == EmuBlocks.MONITOR)
-                matrices.mulPose(Axis.XP.rotationDegrees(22.5f));
-            matrices.translate(.5D, .5D, .5D);
+            poseStack.translate(-.5D, -.5D, -.5D);
+            if(entity.getBlockState().getBlock() == EmuBlocks.MONITOR)
+                poseStack.mulPose(Axis.XP.rotationDegrees(22.5f).get(new Matrix4f()));
+            poseStack.translate(.5D, .5D, .5D);
 
             // CONVERSION CALCULATION (Blockbench Cube)
             // z : z - 8  y1: y - 7 + h / 2
 
-            assert tex.getPixels() != null;
-            if(state.blockState.getBlock() == EmuBlocks.MONITOR) {
-                renderFace(3, 14, 10, -5, tex.getPixels().getWidth(), tex.getPixels().getHeight(),
-                        vertexConsumer, state.lightCoords, matrices);
+            Vector2i texSize = ScreenManager.retrieveDisplaySize(file);
+            assert texSize != null;
+            if(entity.getBlockState().getBlock() == EmuBlocks.MONITOR) {
+                renderFace(3, 14, 10, -5, texSize.x, texSize.y,
+                        vertexConsumer, state.lightCoords, poseStack);
             } else {
-                renderFace(6.5f, 44, 25, -1, tex.getPixels().getWidth(), tex.getPixels().getHeight(),
-                        vertexConsumer, state.lightCoords, matrices);
+                renderFace(6.5f, 44, 25, -1, texSize.x, texSize.y,
+                        vertexConsumer, state.lightCoords, poseStack);
             }
 
-            matrices.popPose();
+            poseStack.popPose();
         });
     }
 

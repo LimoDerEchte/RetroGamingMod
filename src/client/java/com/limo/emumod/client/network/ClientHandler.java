@@ -25,12 +25,12 @@ public class ClientHandler {
         // Screen Stuff
         //noinspection SwitchStatementWithTooFewBranches
         ClientPlayNetworking.registerGlobalReceiver(S2C.OpenScreenPayload.ID, (payload, ctx) -> ctx.client().execute(() ->
-                ctx.client().setScreen(switch (payload.screenType()) {
+                ctx.client().gui.setScreen(switch (payload.screenType()) {
                     case NetworkId.ScreenType.CARTRIDGE -> new CartridgeScreen();
                     default -> throw new AssertionError();
         })));
         ClientPlayNetworking.registerGlobalReceiver(S2C.OpenGameScreenPayload.ID, (payload, ctx) -> ctx.client().execute(() ->
-                ctx.client().setScreen(switch (payload.screenType()) {
+                ctx.client().gui.setScreen(switch (payload.screenType()) {
                     case NetworkId.ScreenType.GAMEBOY -> new GameboyScreen(false, payload.streamId());
                     case NetworkId.ScreenType.GAMEBOY_COLOR -> new GameboyScreen(true, payload.streamId());
                     case NetworkId.ScreenType.GAMEBOY_ADVANCE -> new GameboyAdvanceScreen(payload.streamId());
@@ -39,7 +39,7 @@ public class ClientHandler {
                     default -> throw new AssertionError();
         })));
         ClientPlayNetworking.registerGlobalReceiver(S2C.CloseScreenPayload.ID, (payload, ctx) -> ctx.client().execute(() -> {
-            if(mc.screen instanceof CartridgeScreen screen && screen.handle == payload.handle())
+            if(mc.gui.screen() instanceof CartridgeScreen screen && screen.handle == payload.handle())
                 screen.onClose();
         }));
         // Other Stuff
